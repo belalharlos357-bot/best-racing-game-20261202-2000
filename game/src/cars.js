@@ -1,36 +1,74 @@
-// APEX GHOST GP garage: eight player cars with distinct stat lines and the
-// eleven named rivals who fill the grid, each with a skill band, aggression
-// and a signature car. Stats are multipliers on the physics in world.js.
+// The garage and the grid: eight player cars told apart by silhouette and
+// by five handling stats, and eleven named rivals who fill the twelve-car
+// grid. Stats are multipliers on the simulation's base car, so every car
+// genuinely laps differently: the Wasp is quickest but nervous, the
+// Mammoth is slow to turn and unstoppable on a straight.
 
 export const CARS = [
-  { id: 'falcon', name: 'Falcon GT', top: 1.0, accel: 1.0, grip: 1.0, nitro: 1.0, color: '#e8442e', accent: '#ffd23f', shape: 'gt' },
-  { id: 'viper', name: 'Viper S', top: 1.04, accel: 1.06, grip: 0.94, nitro: 1.05, color: '#37c978', accent: '#0d3b24', shape: 'wedge' },
-  { id: 'boulder', name: 'Boulder 4x4', top: 0.96, accel: 0.95, grip: 1.1, nitro: 0.9, color: '#8a6d3b', accent: '#f2e3c6', shape: 'truck' },
-  { id: 'comet', name: 'Comet R', top: 1.02, accel: 1.1, grip: 0.97, nitro: 1.12, color: '#3fa7ff', accent: '#eaf6ff', shape: 'gt' },
-  { id: 'mantis', name: 'Mantis K', top: 0.98, accel: 1.04, grip: 1.08, nitro: 0.95, color: '#b8e62e', accent: '#243b00', shape: 'kart' },
-  { id: 'phantom', name: 'Phantom X', top: 1.06, accel: 0.98, grip: 1.02, nitro: 1.08, color: '#7a5cff', accent: '#e6e0ff', shape: 'wedge' },
-  { id: 'rhino', name: 'Rhino V8', top: 1.03, accel: 1.12, grip: 0.9, nitro: 1.0, color: '#ff8c1a', accent: '#3d1e00', shape: 'muscle' },
-  { id: 'zephyr', name: 'Zephyr F1', top: 1.08, accel: 1.08, grip: 1.05, nitro: 1.15, color: '#f2f2f2', accent: '#e8442e', shape: 'formula' },
+  { id: "kestrel", name: "Kestrel GT", shape: "gt", color: "#e8402f", accent: "#ffd23f",
+    top: 1.00, accel: 1.00, grip: 1.00, drift: 1.00, nitro: 1.00, price: 0,
+    blurb: "The all-rounder. No weakness worth naming." },
+  { id: "wasp", name: "Wasp Formula", shape: "formula", color: "#ffd23f", accent: "#1c2430",
+    top: 1.06, accel: 1.12, grip: 0.94, drift: 0.88, nitro: 1.05, price: 4200,
+    blurb: "Open wheels, huge wing, razor reflexes. Bites the careless." },
+  { id: "mammoth", name: "Mammoth V8", shape: "muscle", color: "#3f7fbf", accent: "#eef4fb",
+    top: 1.04, accel: 0.94, grip: 0.92, drift: 1.18, nitro: 1.10, price: 2600,
+    blurb: "A supercharged sledgehammer. Drifts if you look at it." },
+  { id: "pico", name: "Pico Hatch", shape: "hatch", color: "#37c978", accent: "#123524",
+    top: 0.93, accel: 1.08, grip: 1.10, drift: 1.06, nitro: 0.95, price: 1200,
+    blurb: "Small, light, glued to the apex. Corners are its straights." },
+  { id: "serpent", name: "Serpent Proto", shape: "proto", color: "#8b5cf6", accent: "#e9e2ff",
+    top: 1.03, accel: 1.04, grip: 1.05, drift: 0.95, nitro: 1.02, price: 5600,
+    blurb: "A Le Mans prototype in street clothes. Downforce for days." },
+  { id: "nomad", name: "Nomad Rally", shape: "rally", color: "#f0782f", accent: "#fff3e0",
+    top: 0.97, accel: 1.02, grip: 1.08, drift: 1.12, nitro: 0.98, price: 1800,
+    blurb: "Built for gravel and snow. Off-road barely slows it." },
+  { id: "halcyon", name: "Halcyon Hyper", shape: "hyper", color: "#e8edf4", accent: "#38b6c9",
+    top: 1.09, accel: 1.10, grip: 0.98, drift: 0.92, nitro: 1.14, price: 9000,
+    blurb: "The fastest thing here. Bring respect and both hands." },
+  { id: "baron", name: "Baron Classic", shape: "classic", color: "#7a4a2b", accent: "#f4d58a",
+    top: 0.95, accel: 0.96, grip: 1.03, drift: 1.08, nitro: 0.92, price: 3200,
+    blurb: "1962 curves, modern brakes. Style points are real points." },
 ];
 
-export const RIVALS = [
-  { name: 'Vex', skill: 0.995, aggression: 0.9, car: 7, color: '#d7263d' },
-  { name: 'Marlowe', skill: 0.985, aggression: 0.6, car: 5, color: '#5b2ee5' },
-  { name: 'Ines', skill: 0.978, aggression: 0.5, car: 3, color: '#1b9aaa' },
-  { name: 'Kaito', skill: 0.97, aggression: 0.8, car: 1, color: '#06d6a0' },
-  { name: 'Petra', skill: 0.962, aggression: 0.4, car: 0, color: '#ef476f' },
-  { name: 'Omar', skill: 0.955, aggression: 0.7, car: 6, color: '#f78c6b' },
-  { name: 'Sable', skill: 0.948, aggression: 0.85, car: 5, color: '#8d6e63' },
-  { name: 'Rune', skill: 0.94, aggression: 0.3, car: 4, color: '#a7c957' },
-  { name: 'Talia', skill: 0.932, aggression: 0.55, car: 3, color: '#ffd166' },
-  { name: 'Boro', skill: 0.924, aggression: 0.65, car: 2, color: '#9e7b4f' },
-  { name: 'June', skill: 0.915, aggression: 0.45, car: 0, color: '#4cc9f0' },
-];
-
-export function carByIndex(index) {
-  return CARS[index % CARS.length];
+export function carById(id) {
+  for (const car of CARS) {
+    if (car.id === id) return car;
+  }
+  return CARS[0];
 }
 
-export function playerTopSpeed(car, upgradeTop) {
-  return car.top * upgradeTop;
+// Eleven rivals. pace scales their target speed, corner scales how late
+// they brake, aggression decides how hard they defend and dive.
+export const RIVALS = [
+  { name: "Mara Voss", car: "serpent", pace: 0.992, corner: 1.005, aggression: 0.82 },
+  { name: "Kenji Arai", car: "wasp", pace: 0.988, corner: 1.008, aggression: 0.64 },
+  { name: "Lena Fischer", car: "halcyon", pace: 0.984, corner: 0.998, aggression: 0.55 },
+  { name: "Diego Marín", car: "mammoth", pace: 0.980, corner: 0.990, aggression: 0.88 },
+  { name: "Priya Nair", car: "kestrel", pace: 0.976, corner: 0.995, aggression: 0.50 },
+  { name: "Tomas Hale", car: "nomad", pace: 0.972, corner: 0.988, aggression: 0.71 },
+  { name: "Yuki Mori", car: "pico", pace: 0.968, corner: 1.002, aggression: 0.47 },
+  { name: "Oskar Lind", car: "baron", pace: 0.964, corner: 0.985, aggression: 0.60 },
+  { name: "Ines Duarte", car: "kestrel", pace: 0.960, corner: 0.982, aggression: 0.76 },
+  { name: "Felix Grant", car: "mammoth", pace: 0.956, corner: 0.978, aggression: 0.92 },
+  { name: "Sana Iqbal", car: "pico", pace: 0.952, corner: 0.975, aggression: 0.44 },
+];
+
+export const GRID_SIZE = 12;
+export const PLAYER_GRID_SLOT = 7; // 1-based: start seventh, earn the podium
+
+// Builds the twelve-car starting grid: rivals in pace order with the
+// player slotted in, staggered two-wide behind the line.
+export function buildGrid(playerCarId) {
+  const grid = [];
+  const rivals = [...RIVALS];
+  for (let slot = 1; slot <= GRID_SIZE; slot++) {
+    if (slot === PLAYER_GRID_SLOT) {
+      grid.push({ isPlayer: true, name: "YOU", carId: playerCarId, slot });
+    } else {
+      const rival = rivals.shift();
+      grid.push({ isPlayer: false, name: rival.name, carId: rival.car, slot, rival });
+    }
+  }
+  return grid;
 }

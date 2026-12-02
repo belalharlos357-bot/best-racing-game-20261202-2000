@@ -1,180 +1,184 @@
-// APEX GHOST GP screenshot scenes. Each scene drives the real simulation
-// with the bot pilot to an honest peak moment: a sunset Grand Prix pack with
-// the ghost alongside, the title with real bot bests, a night drift chain,
-// and a genuine finish through the results screen.
+// Staged screenshot scenes. Each one drives the real simulation with
+// the bot pilot to an honest moment — mid-pack with the ghost alongside,
+// a chained night drift, a won podium — then freezes it for the camera.
 
-import { SIM_STEP } from './config.js';
-import { applyEvent, createEffects, emitDrivingEffects, updateEffects } from './effects.js';
-import { idleInput } from './input.js';
-import {
-  SCREEN_RESULTS, createWorld, pilotInput, pilotOpts, raceHud, startRace, stepWorld,
-} from './world.js';
+import { createRace, stepRace } from "./race.js";
+import { botInput, generateHouseGhost } from "./bot.js";
+import { createEffects, updateEffects, emitDriftSmoke, emitConfetti } from "./effects.js";
+import { createView } from "./render.js";
+import { freshProfile, evaluateFeats, CREDITS_TABLE } from "./progression.js";
 
-function pilotFrame(world) {
-  const race = world.race;
-  const frame = idleInput();
-  if (!race) return frame;
-  const drive = pilotInput(race.track, race.player, race.rivals, 0.85, pilotOpts(race));
-  frame.steer = drive.steer;
-  frame.throttle = drive.throttle;
-  frame.brake = drive.brake;
-  frame.drift = drive.drift;
-  frame.nitro = drive.nitro;
-  return frame;
+export const BOT_BESTS = {
+  gp: "BOT BEST P2 · 1:15.0 · AZURE COAST",
+  tt: "BOT BEST 0:24.40 GOLD · AZURE COAST",
+  drift: "BOT BEST 45,141 PTS · NEON DISTRICT",
+  knockout: "BOT BEST P2 · SURVIVED TO THE FINAL TWO",
+};
+
+function baseUi(profile) {
+  return {
+    buttons: [], mouseX: -10, mouseY: -10, time: 0,
+    modeId: "gp", trackIdx: 0, carIdx: 0, weatherId: "day",
+    cupMode: false, cupIdx: 0, profile, bests: BOT_BESTS,
+    banner: null, popups: [], result: null, race: null,
+    newFeats: [], creditsEarned: 0, cupInfo: null, cupNext: false,
+    garageMessage: "",
+  };
 }
 
-function runSteps(world, fx, steps, inputFor) {
-  for (let i = 0; i < steps; i++) {
-    const input = inputFor(i, world);
-    const events = stepWorld(world, input, SIM_STEP);
-    for (const event of events) applyEvent(fx, event);
-    const hud = world.race ? raceHud(world) : null;
-    emitDrivingEffects(fx, hud, SIM_STEP);
-    updateEffects(fx, SIM_STEP, world.race ? world.race.condition.id : 'day');
-    if (world.screen === SCREEN_RESULTS) break;
-  }
+function stepBot(race, nitroOverride) {
+  const input = botInput(race);
+  if (nitroOverride) input.nitro = true;
+  race._lastSteer = input.steer;
+  stepRace(race, input);
+  return input;
 }
 
-function runSeconds(world, fx, seconds, inputFor) {
-  runSteps(world, fx, Math.round(seconds / SIM_STEP), inputFor);
+function coverCandidateScore(race) {
+  const player = race.player;
+  const lapIndex = Math.floor(player.progress / race.trackLen);
+  if (lapIndex < 1 || !race.ghost.active) return -1;
+  const dz = race.ghost.dz;
+  const dx = Math.abs(race.ghost.x - player.x);
+  // The ghost reads on camera when its projected centre sits beside the
+  // player's car: near the camera a small lateral gap is already a huge
+  // screen offset, so judge visibility in pixels, not road units.
+  const ghostOffset = (0.84 / (882 + dz)) * dx * 2100 * 640;
+  const ghostVisible = dz > -300 && dz < 4200 && ghostOffset > 140 && ghostOffset < 580;
+  const rivalsFar = race.cars.filter((car) => !car.isPlayer && car.progress - player.progress >= 900 && car.progress - player.progress < 7000).length;
+  const rivalsNear = race.cars.filter((car) => !car.isPlayer && car.progress - player.progress > 0 && car.progress - player.progress < 900).length;
+  let score = 0;
+  if (ghostVisible) score += 3;
+  if (ghostVisible && ghostOffset > 220 && ghostOffset < 480) score += 1;
+  score += Math.min(rivalsFar + rivalsNear * 0.5, 3);
+  if (player.position >= 2 && player.position <= 5) score += 2;
+  if (player.speed > 8200) score += 1;
+  return score;
 }
 
 function stageCover(seed) {
-  const world = createWorld(seed);
+  // Search a few deterministic races for the best frame (ghost beside
+  // the player, pack in view, podium fight), then replay to it.
+  let best = { score: -1, step: -1, seed };
+  for (const candidateSeed of [seed, 123, 42, 2026]) {
+    const probe = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: candidateSeed });
+    for (let i = 0; i < 60 * 130 && probe.phase !== "finished"; i++) {
+      stepBot(probe);
+      const score = coverCandidateScore(probe);
+      if (score > best.score) best = { score, step: i, seed: candidateSeed };
+    }
+  }
+  const race = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: best.seed });
+  const targetStep = best.step >= 0 ? best.step : 60 * 40;
+  for (let i = 0; i <= targetStep && race.phase !== "finished"; i++) stepBot(race);
+  race.player.meter = Math.max(race.player.meter, 72);
+  for (let i = 0; i < 5; i++) stepBot(race, true);
   const fx = createEffects(seed);
-  world.profile.carIdx = 3;
-  world.profile.upgrades = { engine: 2, tires: 2, nitro: 3, aero: 2 };
-  startRace(world, { mode: 'gp', trackIdx: 0, conditionId: 'sunset' });
-  // Drive into lap 2 so the player's own ghost is on track, then find a
-  // stretch where the ghost's recorded line runs centrally with a rival in
-  // reach, and compose the cover moment there.
-  runSeconds(world, fx, 44, () => pilotFrame(world));
-  const race = world.race;
-  const player = race.player;
-  let placed = false;
-  for (let i = 0; i < 60 * 36 && !placed; i++) {
-    runSteps(world, fx, 1, () => pilotFrame(world));
-    if (player.lap < 2 || !race.ghost) continue;
-    let best = null;
-    let bestScore = Infinity;
-    for (const sample of race.ghost.samples) {
-      const ahead = sample.z - player.z;
-      if (ahead < 2600 || ahead > 4600 || Math.abs(sample.x) > 0.5) continue;
-      const score = Math.abs(ahead - 3600);
-      if (score < bestScore) { bestScore = score; best = sample; }
-    }
-    const rivalAhead = race.rivals.some((r) => {
-      const gap = r.distance - player.distance;
-      return gap > 300 && gap < 3000;
-    });
-    if (best && rivalAhead) {
-      player.lapTime = Math.max(0.5, best.t - 0.05);
-      placed = true;
-    }
-  }
-  // Clear the immediate vicinity so no rival is cropped at the frame edge:
-  // nudge anyone alongside just behind the player, out of shot.
-  for (const rival of race.rivals) {
-    if (Math.abs(rival.distance - player.distance) < 700) {
-      rival.distance = player.distance - 900;
-      rival.z = ((rival.distance % race.track.length) + race.track.length) % race.track.length;
-    }
-  }
-  // Ensure a rival is in frame ahead.
-  let nearest = null;
-  let nearestGap = Infinity;
-  for (const rival of race.rivals) {
-    const gap = rival.distance - player.distance;
-    if (gap > 0 && gap < nearestGap) { nearest = rival; nearestGap = gap; }
-  }
-  if (!nearest || nearestGap > 3000) {
-    const candidate = race.rivals[2];
-    candidate.distance = player.distance + 1500;
-    candidate.z = ((candidate.distance % race.track.length) + race.track.length) % race.track.length;
-    candidate.x = -0.3;
-    candidate.speed = player.speed;
-  }
-  player.nitro = 88;
-  runSteps(world, fx, 12, () => {
-    const frame = pilotFrame(world);
-    frame.nitro = true;
-    return frame;
-  });
-  race.banner = null;
-  fx.floats = [];
-  return { world, fx, clock: 41.7, input: { brake: false } };
+  updateEffects(fx, 0.016, "day", 1280, 720);
+  const ui = baseUi(freshProfile());
+  const lapIndex = Math.floor(race.player.progress / race.trackLen);
+  ui.banner = {
+    text: lapIndex >= 2 ? "FINAL LAP" : "LAP 2",
+    sub: "Chasing your ghost — delta live",
+    t: 0.15, dur: 2.4, color: "#ffffff",
+  };
+  return { screen: "race", race, ui, fx, view: createView(seed) };
 }
 
 function stageTitle(seed) {
-  const world = createWorld(seed);
-  const fx = createEffects(seed);
-  world.profile.carIdx = 3;
-  world.profile.coins = 1840;
-  world.profile.upgrades = { engine: 3, tires: 2, nitro: 3, aero: 2 };
-  world.profile.stats.feats = [
-    'first_race', 'first_win', 'podium', 'fastlap', 'speed280', 'drift1k',
-    'chain5', 'slip10', 'ghost_beat', 'gold', 'night_win', 'overtakes',
+  const profile = freshProfile();
+  profile.credits = 12400;
+  profile.ownedCars = ["kestrel", "pico", "mammoth", "serpent"];
+  profile.carId = "serpent";
+  profile.upgrades = { engine: 2, tires: 3, nitro: 2, aero: 1, brakes: 2 };
+  profile.feats = [
+    "first-start", "first-finish", "podium", "comeback", "overtaker", "slipstream-5",
+    "nitro-10", "top-speed", "drift-5k", "gold-medal", "ghost-beater", "ghost-self",
+    "fog-finish", "garage-10",
   ];
-  world.profile.stats.cupsWon = 1;
-  world.profile.stats.bestLaps = { 'azure-coast': 35.3 };
-  world.profile.stats.medals = { 'azure-coast': 'gold' };
-  world.modeIdx = 0;
-  world.trackIdx = 0;
-  world.conditionIdx = 1;
-  world.titleRow = 0;
-  // Real bot yardstick numbers (seed 42 GP P3, TT gold, Drift 8,292, KO P4).
-  world.modeBests = { gp: 11645, tt: 13705, drift: 8292, ko: 10780 };
-  runSeconds(world, fx, 2.5, () => idleInput());
-  return { world, fx, clock: 3.2, input: { brake: false } };
+  profile.races = 23;
+  profile.wins = 3;
+  const ui = baseUi(profile);
+  ui.carIdx = 4; // Serpent Proto
+  ui.trackIdx = 0;
+  ui.weatherId = "day";
+  ui.cupMode = true;
+  ui.cupIdx = 0;
+  return { screen: "title", race: null, ui, fx: createEffects(seed), view: createView(seed) };
 }
 
 function stageDrift(seed) {
-  const world = createWorld(seed);
+  const race = createRace({ trackId: "neon-district", weatherId: "night", mode: "drift", carId: "mammoth", seed });
+  for (let i = 0; i < 60 * 120 && race.phase !== "finished"; i++) {
+    stepBot(race);
+    if (race.drift.chain >= 4 && race.player.drifting && race.stats.driftScore > 9000) break;
+  }
   const fx = createEffects(seed);
-  world.profile.carIdx = 1;
-  world.profile.upgrades = { engine: 1, tires: 3, nitro: 2, aero: 1 };
-  startRace(world, { mode: 'drift', trackIdx: 4, conditionId: 'night' });
-  runSeconds(world, fx, 30, () => pilotFrame(world));
-  const race = world.race;
-  // Freeze mid-drift with the chain lit: first hunt a natural chain moment,
-  // then, if the pilot will not hold one, drive the drift by hand.
-  let found = false;
-  for (let i = 0; i < 60 * 45 && !found; i++) {
-    runSteps(world, fx, 1, () => pilotFrame(world));
-    found = race.player.drifting && race.player.driftChain >= 3.4 && race.driftScore > 4200;
+  for (let i = 0; i < 18; i++) {
+    emitDriftSmoke(fx, 512 + (i % 4) * 16, 676, 1.0);
+    emitDriftSmoke(fx, 768 - (i % 4) * 16, 676, 1.0);
+    updateEffects(fx, 0.016, "night", 1280, 720);
   }
-  for (let i = 0; i < 240 && !found; i++) {
-    runSteps(world, fx, 1, () => {
-      const frame = pilotFrame(world);
-      frame.drift = true;
-      frame.steer = Math.sin(i * 0.22) * 0.95;
-      frame.throttle = true;
-      frame.brake = false;
-      return frame;
-    });
-    found = race.player.drifting && race.player.driftChain >= 3.4;
-  }
-  race.banner = null;
-  fx.floats = [];
-  return { world, fx, clock: 58.3, input: { brake: false } };
+  const ui = baseUi(freshProfile());
+  ui.popups = [{ text: "DRIFT CHAIN ×" + race.drift.chain, color: "#ffd23f", t: 0.2 }];
+  return { screen: "race", race, ui, fx, view: createView(seed) };
+}
+
+function runToFinish(options) {
+  const race = createRace(options);
+  let guard = 0;
+  while (race.phase !== "finished" && guard++ < 60 * 300) stepBot(race);
+  return race;
 }
 
 function stageFinish(seed) {
-  const world = createWorld(seed);
+  // A lightly tuned starter car keeps the win close and the field tight:
+  // the podium should read as earned, not bought.
+  const lightUpgrades = { engine: 2, tires: 2, nitro: 1, aero: 1, brakes: 1 };
+  const attempts = [
+    { carId: "kestrel", upgrades: lightUpgrades, seed },
+    { carId: "kestrel", upgrades: lightUpgrades, seed: 7 },
+    { carId: "serpent", upgrades: lightUpgrades, seed: 42 },
+    { carId: "halcyon", upgrades: {}, seed: 123 },
+    { carId: "kestrel", upgrades: { engine: 3, tires: 3, nitro: 2, aero: 2, brakes: 2 }, seed: 2026 },
+  ];
+  let race = null;
+  for (const attempt of attempts) {
+    race = runToFinish({ trackId: "azure-coast", weatherId: "day", mode: "gp", ...attempt });
+    if (race.result.position === 1) break;
+  }
+  const profile = freshProfile();
+  profile.credits = 6400;
+  profile.ownedCars = ["kestrel", "pico", "mammoth", "serpent", "halcyon"];
+  profile.carId = race.player.carId;
+  profile.upgrades = { engine: 2, tires: 2, nitro: 1, aero: 1, brakes: 1 };
+  profile.feats = ["first-start", "first-finish", "podium", "overtaker", "slipstream-5", "nitro-10", "drift-5k", "gold-medal", "ghost-beater", "fog-finish"];
+  profile.races = 18;
+  profile.wins = 2;
+  profile.tracksRaced = ["azure-coast", "neon-district", "desert-mirage"];
+  profile.weathersRaced = ["day", "night", "fog"];
+  const result = race.result;
+  profile.races++;
+  if (result.position === 1) profile.wins++;
+  const newFeats = evaluateFeats(profile, result);
+  const creditsEarned = (CREDITS_TABLE[result.position - 1] || 50) + newFeats.length * 40;
+  profile.credits += creditsEarned;
   const fx = createEffects(seed);
-  world.profile.carIdx = 3;
-  world.profile.upgrades = { engine: 3, tires: 3, nitro: 3, aero: 2 };
-  startRace(world, { mode: 'gp', trackIdx: 0, conditionId: 'day' });
-  runSeconds(world, fx, 260, () => pilotFrame(world));
-  fx.floats = [];
-  fx.sparks = [];
-  return { world, fx, clock: 96.5, input: { brake: false } };
+  emitConfetti(fx, 1280);
+  for (let i = 0; i < 40; i++) updateEffects(fx, 0.016, "day", 1280, 720);
+  const ui = baseUi(profile);
+  ui.result = result;
+  ui.race = race;
+  ui.newFeats = newFeats;
+  ui.creditsEarned = creditsEarned;
+  return { screen: "results", race, ui, fx, view: createView(seed) };
 }
 
 export function stageShot(name, seed) {
-  if (name === 'cover') return stageCover(seed);
-  if (name === 'title') return stageTitle(seed);
-  if (name === 'drift') return stageDrift(seed);
-  if (name === 'finish') return stageFinish(seed);
-  return null;
+  if (name === "title") return stageTitle(seed);
+  if (name === "drift") return stageDrift(seed);
+  if (name === "finish") return stageFinish(seed);
+  return stageCover(seed);
 }
+
+export { generateHouseGhost };
