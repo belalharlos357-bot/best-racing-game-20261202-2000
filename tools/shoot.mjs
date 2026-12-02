@@ -1,111 +1,204 @@
-// APEX GHOST GP screenshot capture. Serves game/ locally, loads each ?shot=
-// scene in headless Chromium, saves a 1280x720 PNG and converts it to a JPEG
-// under the gate's 256 KiB cap with ffmpeg. Also smoke-tests normal play:
-// title renders, Enter starts a race, W drives, zero page errors.
+// Screenshot capture: serves game/, drives headless Chromium over CDP,
+// waits for each staged scene's __shotReady flag and captures JPEGs at
+// 1280x720. Also smoke-tests normal play (title -> race -> driving).
+// Run: node tools/shoot.mjs
 
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from '../../cooking-game-work/node_modules/playwright-core/index.mjs';
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync } from "node:fs";
+import { join, extname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const repoRoot = join(here, '..');
-const gameRoot = join(repoRoot, 'game');
-const shotsDir = join(repoRoot, 'screenshots');
-const tmpDir = '/tmp/apex-ghost-shots';
-mkdirSync(tmpDir, { recursive: true });
-mkdirSync(shotsDir, { recursive: true });
-
-const CHROME = '/home/hatch/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell';
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const gameDir = join(root, "game");
+const shots = JSON.parse(readFileSync(join(root, "shots.json"), "utf8"));
+const MAX_BYTES = 262144;
 
 const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
 };
 
-function startServer() {
-  return new Promise((resolve) => {
-    const server = createServer(async (request, response) => {
+function serveGame() {
+  return new Promise((resolveServer) => {
+    const server = createServer((req, res) => {
+      const url = new URL(req.url || "/", "http://localhost");
+      let path = decodeURIComponent(url.pathname);
+      if (path.endsWith("/")) path += "index.html";
+      const file = join(gameDir, path);
       try {
-        const url = new URL(request.url ?? '/', 'http://localhost');
-        let path = decodeURIComponent(url.pathname);
-        if (path === '/') path = '/index.html';
-        const filePath = normalize(join(gameRoot, path));
-        if (!filePath.startsWith(gameRoot)) throw new Error('forbidden');
-        const body = await readFile(filePath);
-        response.writeHead(200, { 'content-type': MIME[extname(filePath)] ?? 'application/octet-stream' });
-        response.end(body);
-      } catch (err) {
-        response.writeHead(404, { 'content-type': 'text/plain' });
-        response.end('not found');
+        const data = readFileSync(file);
+        res.writeHead(200, { "content-type": MIME[extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
+        res.end(data);
+      } catch {
+        res.writeHead(404).end("not found");
       }
     });
-    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+    server.listen(0, "127.0.0.1", () => resolveServer({ server, port: server.address().port }));
   });
 }
 
-function toJpeg(pngPath, jpgPath) {
-  for (const quality of [3, 5, 8, 12, 18]) {
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', pngPath, '-q:v', String(quality), jpgPath]);
-    if (statSync(jpgPath).size <= 262144) return statSync(jpgPath).size;
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_BIN,
+    join(process.env.HOME || "", ".cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"),
+    "/opt/meta-chromium/chrome",
+  ];
+  for (const candidate of candidates) {
+    if (candidate && existsSync(candidate)) return candidate;
   }
-  return statSync(jpgPath).size;
+  throw new Error("no Chromium binary found");
+}
+
+async function waitForJson(url, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return await res.json();
+    } catch { /* retry */ }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error("timed out waiting for " + url);
+}
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = [];
+    ws.addEventListener("message", (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        for (const listener of this.listeners) listener(msg);
+      }
+    });
+  }
+  send(method, params = {}, sessionId) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+  }
+  on(listener) { this.listeners.push(listener); }
+}
+
+async function evaluate(cdp, sessionId, expression) {
+  const result = await cdp.send("Runtime.evaluate", { expression, returnByValue: true }, sessionId);
+  if (result.exceptionDetails) throw new Error("page exception: " + (result.exceptionDetails.text || "unknown"));
+  return result.result.value;
+}
+
+async function waitReady(cdp, sessionId, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const ready = await evaluate(cdp, sessionId, "window.__shotReady === true");
+    if (ready) return;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  throw new Error("shot scene never became ready");
+}
+
+async function capture(cdp, sessionId, quality) {
+  const result = await cdp.send("Page.captureScreenshot", {
+    format: "jpeg", quality, captureBeyondViewport: false,
+    clip: { x: 0, y: 0, width: 1280, height: 720, scale: 1 },
+  }, sessionId);
+  return Buffer.from(result.data, "base64");
 }
 
 async function main() {
-  const shots = JSON.parse(readFileSync(join(repoRoot, 'shots.json'), 'utf8'));
-  const { server, port } = await startServer();
-  const base = 'http://127.0.0.1:' + port;
-  const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  const pageErrors = [];
-  page.on('pageerror', (err) => pageErrors.push('pageerror: ' + err.message));
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') pageErrors.push('console: ' + msg.text());
-  });
+  const { server, port } = await serveGame();
+  const chrome = findChrome();
+  const debugPort = 19331;
+  const profileDir = "/tmp/apex-shoot-profile";
+  mkdirSync(profileDir, { recursive: true });
+  const proc = spawn(chrome, [
+    "--headless", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+    "--window-size=1280,720",
+    "--remote-debugging-port=" + debugPort,
+    "--user-data-dir=" + profileDir,
+    "about:blank",
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  let chromeLog = "";
+  proc.stderr.on("data", (chunk) => { chromeLog += chunk.toString(); });
 
-  for (const shot of shots) {
-    await page.goto(base + '/' + shot.query, { waitUntil: 'load' });
-    await page.waitForTimeout(700);
-    const pngPath = join(tmpDir, shot.name.replace('.jpg', '.png'));
-    await page.screenshot({ path: pngPath });
-    const jpgPath = join(shotsDir, shot.name);
-    const bytes = toJpeg(pngPath, jpgPath);
-    console.log('shot ' + shot.name + ' -> ' + bytes + ' bytes' + (bytes <= 262144 ? '' : '  OVER CAP'));
+  try {
+    const version = await waitForJson("http://127.0.0.1:" + debugPort + "/json/version", 20000);
+    const ws = new WebSocket(version.webSocketDebuggerUrl);
+    await new Promise((resolveOpen, rejectOpen) => {
+      ws.addEventListener("open", resolveOpen, { once: true });
+      ws.addEventListener("error", rejectOpen, { once: true });
+    });
+    const cdp = new Cdp(ws);
+    const pageErrors = [];
+    cdp.on((msg) => {
+      if (msg.method === "Runtime.exceptionThrown") pageErrors.push("exception: " + (msg.params.exceptionDetails?.text || ""));
+      if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") pageErrors.push("console: " + msg.params.args.map((a) => a.value || a.description || "").join(" "));
+      if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error") pageErrors.push("log: " + msg.params.entry.text);
+    });
+    const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+    const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+    await cdp.send("Page.enable", {}, sessionId);
+    await cdp.send("Runtime.enable", {}, sessionId);
+    await cdp.send("Log.enable", {}, sessionId);
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, sessionId);
+
+    mkdirSync(join(root, "screenshots"), { recursive: true });
+    for (const shot of shots) {
+      const url = "http://127.0.0.1:" + port + "/" + shot.query;
+      await cdp.send("Page.navigate", { url }, sessionId);
+      await waitReady(cdp, sessionId, 30000);
+      await new Promise((r) => setTimeout(r, 250));
+      let image = await capture(cdp, sessionId, 84);
+      let quality = 84;
+      while (image.length > MAX_BYTES && quality > 40) {
+        quality -= 8;
+        image = await capture(cdp, sessionId, quality);
+      }
+      writeFileSync(join(root, "screenshots", shot.name), image);
+      console.log(shot.name + ": " + image.length + " bytes (q" + quality + ")" + (image.length > MAX_BYTES ? " OVER CAP" : ""));
+    }
+
+    // Normal-play smoke test: title, start a race, drive, confirm pixels.
+    await cdp.send("Page.navigate", { url: "http://127.0.0.1:" + port + "/" }, sessionId);
+    await new Promise((r) => setTimeout(r, 1200));
+    const key = async (code, type) => cdp.send("Input.dispatchKeyEvent", { type, code, key: code, windowsVirtualKeyCode: 13 }, sessionId);
+    await key("Enter", "keyDown");
+    await key("Enter", "keyUp");
+    await new Promise((r) => setTimeout(r, 3600)); // countdown
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", code: "ArrowUp", key: "ArrowUp", windowsVirtualKeyCode: 38 }, sessionId);
+    await new Promise((r) => setTimeout(r, 2600));
+    const smoke = await capture(cdp, sessionId, 70);
+    writeFileSync("/tmp/apex-smoke.jpg", smoke);
+    const status = await evaluate(cdp, sessionId, "document.getElementById('status').textContent");
+    console.log("smoke: " + smoke.length + " bytes, status: " + JSON.stringify(status));
+    if (smoke.length < 15000) throw new Error("smoke frame looks blank");
+    if (!/position|Lap/i.test(status || "")) throw new Error("smoke race did not report progress");
+
+    if (pageErrors.length > 0) {
+      console.log("PAGE ERRORS:\n" + pageErrors.join("\n"));
+      process.exitCode = 1;
+    } else {
+      console.log("zero page errors");
+    }
+    ws.close();
+  } finally {
+    proc.kill("SIGKILL");
+    server.close();
+    if (chromeLog && process.exitCode) console.log(chromeLog.slice(-1200));
   }
-
-  // Normal-mode smoke test: title renders, Enter starts, W drives the car.
-  await page.goto(base + '/?seed=3', { waitUntil: 'load' });
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: join(tmpDir, 'smoke-title.png') });
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(4200);
-  await page.keyboard.down('KeyW');
-  await page.waitForTimeout(2600);
-  await page.keyboard.down('KeyD');
-  await page.waitForTimeout(500);
-  await page.keyboard.up('KeyD');
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(600);
-  await page.keyboard.up('Space');
-  await page.keyboard.up('KeyW');
-  await page.screenshot({ path: join(tmpDir, 'smoke-race.png') });
-  const status = await page.textContent('#status');
-  console.log('smoke status: ' + status);
-  console.log('page errors: ' + (pageErrors.length === 0 ? 'none' : pageErrors.join(' | ')));
-  if (pageErrors.length > 0) process.exitCode = 1;
-
-  await browser.close();
-  server.close();
-  console.log('shoot done; png previews in ' + tmpDir);
 }
 
 main().catch((err) => {
-  console.error(err);
-  process.exitCode = 1;
+  console.error("shoot failed: " + err.message);
+  process.exit(1);
 });
