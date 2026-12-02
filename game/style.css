@@ -1,7 +1,26 @@
-/* APEX GHOST GP page shell: a letterboxed canvas over a dusk gradient so
-   the game fills the window edge to edge with no scrollbars. */
-html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0a1020; }
-#stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #1d2a52 0%, #0a1020 70%); }
-#game { display: block; touch-action: none; box-shadow: 0 0 42px rgba(255, 160, 60, 0.28); }
-/* Read aloud by screen readers, never shown. */
-#status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #070b14;
+}
+#game {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+  background: #0d1524;
+}
+/* Read aloud, never shown: the status line screen readers announce. */
+#status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
