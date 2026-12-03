@@ -4,14 +4,14 @@ import { TRACKS, buildSegments, buildMapPoints, countCorners, totalCorners } fro
 import { CARS, tierById } from "./cars.js";
 import { WEATHERS, weatherById } from "./weather.js";
 import { CUPS, FEATS, UPGRADE_TRACKS, applyUpgrades } from "./progression.js";
-import { VIEW_W, VIEW_H, drawPanel, roundRect, drawCarSprite, drawSky } from "./render.js";
+import { VIEW_W, VIEW_H, drawPanel, roundRect, drawCarSprite, drawSky, F, T, R, RR } from "./render.js";
 
 export const MODES = [
- { id: "gp", name: "GRAND PRIX", desc: "Sixteen cars, three laps. Your best lap ghosts you from lap two." },
+ { id: "gp", name: "GRAND PRIX", desc: "Sixteen cars, three laps. Best lap ghosts you from lap two." },
  { id: "tt", name: "TIME TRIAL", desc: "Beat the house ghost; chase gold pars." },
  { id: "drift", name: "DRIFT ATTACK", desc: "Sideways scoring. Chain drifts, bank the points." },
  { id: "knockout", name: "KNOCKOUT", desc: "Last place out every 12s. Last car standing wins." },
- { id: "heat", name: "HEAT RUN", desc: "Hold the tyre window, boost, chain apexes. Heat scores." },
+ { id: "heat", name: "HEAT RUN", desc: "Window, boosts, brake-line hits and chain burns score heat." },
 ];
 
 const mapCache = new Map();
@@ -50,35 +50,24 @@ export function drawButton(ctx, ui, id, x, y, w, h, label, options = {}) {
  ctx.lineWidth = 1.5;
  ctx.stroke();
  ctx.fillStyle = "#ffffff";
- ctx.font = "800 " + (options.fontSize || 17) + "px system-ui, sans-serif";
+ F(ctx, 800, options.fontSize || 17);
  ctx.textAlign = "center";
  ctx.fillText(label, x + w / 2, y + h / 2 + (options.fontSize || 17) * 0.36);
  ctx.textAlign = "left";
 }
 
 function drawStatBar(ctx, label, value, x, y, w, bonus) {
- ctx.fillStyle = "#bcd6f5";
- ctx.font = "700 14px system-ui, sans-serif";
- ctx.fillText(label, x, y + 5);
+ T(ctx, label, x, y + 5, 700, 14, "#bcd6f5");
  const bx = x + 64;
  const bw = w - 64 - 44;
- ctx.fillStyle = "rgba(255,255,255,0.14)";
- roundRect(ctx, bx, y - 6, bw, 11, 5);
- ctx.fill();
- ctx.fillStyle = "#38b6ff";
- roundRect(ctx, bx, y - 6, bw * clamp(value, 0, 1), 11, 5);
- ctx.fill();
- if (bonus) {
-  ctx.fillStyle = "#ffd23f";
-  ctx.font = "700 13px system-ui, sans-serif";
-  ctx.fillText(bonus, bx + bw + 8, y + 5);
- }
+ RR(ctx, bx, y - 6, bw, 11, 5, "rgba(255,255,255,0.14)");
+ RR(ctx, bx, y - 6, bw * clamp(value, 0, 1), 11, 5, "#38b6ff");
+ if (bonus) T(ctx, bonus, bx + bw + 8, y + 5, 700, 13, "#ffd23f");
 }
 
 function drawBackdrop(ctx, ui, weather, theme) {
  drawSky(ctx, weather, theme, { time: ui.time || 0 });
- ctx.fillStyle = "rgba(6,12,26,0.45)";
- ctx.fillRect(0, VIEW_H * 0.55, VIEW_W, VIEW_H * 0.45);
+ R(ctx, 0, VIEW_H * 0.55, VIEW_W, VIEW_H * 0.45, "rgba(6,12,26,0.45)");
 }
 
 export function drawTitle(ctx, ui) {
@@ -87,18 +76,11 @@ export function drawTitle(ctx, ui) {
  const weather = weatherById(ui.weatherId);
  drawBackdrop(ctx, ui, weather, track.theme);
  ctx.textAlign = "left";
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 54px system-ui, sans-serif";
- ctx.fillText("APEX CHAIN GP", 40, 72);
- ctx.font = "600 19px system-ui, sans-serif";
- ctx.fillStyle = "#dbe9fa";
- ctx.fillText("Chain the apexes. Burn the chain. Race your ghost past bridge, volcano and snowline.", 42, 102);
+ T(ctx, "APEX CHAIN GP", 40, 72, 800, 54, "#ffffff");
+ T(ctx, "Chain the apexes. Brake on the line. Burn the chain. Outrun your ghost.", 42, 102, 600, 19, "#dbe9fa");
  drawPanel(ctx, VIEW_W - 330, 24, 290, 64);
- ctx.fillStyle = "#ffd23f";
- ctx.font = "800 22px system-ui, sans-serif";
- ctx.fillText("CREDITS " + profile.credits.toLocaleString("en-US"), VIEW_W - 310, 54);
- ctx.fillStyle = "#ffffff";
- ctx.fillText("FEATS " + profile.feats.length + "/" + FEATS.length, VIEW_W - 310, 80);
+ T(ctx, "CREDITS " + profile.credits.toLocaleString("en-US"), VIEW_W - 310, 54, 800, 22, "#ffd23f");
+ T(ctx, "FEATS " + profile.feats.length + "/" + FEATS.length, VIEW_W - 310, 80, 800, 22, "#ffffff");
 
  MODES.forEach((mode, i) => {
   const y = 124 + i * 92;
@@ -110,34 +92,22 @@ export function drawTitle(ctx, ui) {
   ctx.lineWidth = selected ? 2.5 : 1.5;
   ctx.stroke();
   addButton(ui, "mode:" + mode.id, 40, y, 440, 84);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "800 24px system-ui, sans-serif";
-  ctx.fillText((i + 1) + "  " + mode.name, 58, y + 30);
-  ctx.font = "500 13.5px system-ui, sans-serif";
+  T(ctx, (i + 1) + "  " + mode.name, 58, y + 30, 800, 24, "#ffffff");
+  F(ctx, 500, 13.5);
   ctx.fillStyle = "#cfe2f7";
   wrapText(ctx, mode.desc, 58, y + 50, 404, 16);
-  ctx.fillStyle = "#38e1ff";
-  ctx.font = "700 13px system-ui, sans-serif";
-  ctx.fillText(ui.bests[mode.id] || "", 58, y + 78);
+  T(ctx, ui.bests[mode.id] || "", 58, y + 78, 700, 13, "#38e1ff");
  });
 
  const cup = CUPS[ui.cupIdx];
  drawPanel(ctx, 40, 592, 440, 56);
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 17px system-ui, sans-serif";
- ctx.fillText("CUP: " + cup.name.toUpperCase() + " · 5 RACES", 58, 616);
- ctx.font = "500 13px system-ui, sans-serif";
- ctx.fillStyle = "#cfe2f7";
- ctx.fillText(cup.blurb, 58, 636);
+ T(ctx, "CUP: " + cup.name.toUpperCase() + " · 5 RACES", 58, 616, 800, 17, "#ffffff");
+ T(ctx, cup.blurb, 58, 636, 500, 13, "#cfe2f7");
  drawButton(ctx, ui, "cup-toggle", 356, 602, 108, 38, ui.cupMode ? "CUP ON" : "CUP OFF");
  drawPanel(ctx, 40, 656, 440, 48);
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 15px system-ui, sans-serif";
- ctx.fillText("FEATS " + profile.feats.length + "/" + FEATS.length, 58, 678);
- ctx.font = "500 12.5px system-ui, sans-serif";
- ctx.fillStyle = "#cfe2f7";
+ T(ctx, "FEATS " + profile.feats.length + "/" + FEATS.length, 58, 678, 800, 15, "#ffffff");
  const latest = profile.feats.slice(-3).map((id) => FEATS.find((f) => f.id === id)?.name).filter(Boolean).join(" · ");
- ctx.fillText(latest ? "Latest: " + latest : "No feats yet — go race.", 58, 696);
+ T(ctx, latest ? "Latest: " + latest : "No feats yet — go race.", 58, 696, 500, 12.5, "#cfe2f7");
  drawButton(ctx, ui, "help", 356, 662, 108, 36, "HELP");
 
  const car = CARS[ui.carIdx];
@@ -146,13 +116,9 @@ export function drawTitle(ctx, ui) {
  drawCarSprite(ctx, 660, 316, 300, car, {});
  drawButton(ctx, ui, "car-prev", 522, 268, 44, 44, "◀");
  drawButton(ctx, ui, "car-next", 574, 268, 44, 44, "▶");
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 32px system-ui, sans-serif";
- ctx.fillText(car.name, 806, 162);
- ctx.font = "600 15px system-ui, sans-serif";
- ctx.fillStyle = "#38e1ff";
- ctx.fillText(car.cls.toUpperCase() + " · " + tierById(car.tier).name + " TIER · CAR " + (ui.carIdx + 1) + "/" + CARS.length, 806, 186);
- ctx.font = "500 14px system-ui, sans-serif";
+ T(ctx, car.name, 806, 162, 800, 32, "#ffffff");
+ T(ctx, car.cls.toUpperCase() + " · " + tierById(car.tier).name + " TIER · CAR " + (ui.carIdx + 1) + "/" + CARS.length, 806, 186, 600, 15, "#38e1ff");
+ F(ctx, 500, 14);
  ctx.fillStyle = "#cfe2f7";
  wrapText(ctx, car.blurb, 806, 208, 400, 17);
  const owned = profile.ownedCars.includes(car.id);
@@ -162,9 +128,7 @@ export function drawTitle(ctx, ui) {
  drawStatBar(ctx, "GRIP", (stats.grip - 0.85) / 0.4, 806, 274, 330, bonus(stats.grip - car.grip));
  drawStatBar(ctx, "DRIFT", (stats.drift - 0.8) / 0.55, 806, 294, 330, bonus(stats.drift - car.drift));
  drawStatBar(ctx, "NITRO", (stats.nitro - 0.85) / 0.45, 806, 314, 330, bonus(stats.nitro - car.nitro));
- ctx.fillStyle = owned ? "#7dff8a" : "#ffb340";
- ctx.font = "800 14px system-ui, sans-serif";
- ctx.fillText(owned ? "SELECTED" : "PRICE " + car.price.toLocaleString("en-US"), 522, 336);
+ T(ctx, owned ? "SELECTED" : "PRICE " + car.price.toLocaleString("en-US"), 522, 336, 800, 14, owned ? "#7dff8a" : "#ffb340");
  drawButton(ctx, ui, "garage", 1100, 268, 118, 44, "GARAGE");
 
  drawPanel(ctx, 500, 352, 740, 168);
@@ -179,21 +143,17 @@ export function drawTitle(ctx, ui) {
   else ctx.lineTo(px, py);
  });
  ctx.stroke();
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 30px system-ui, sans-serif";
- ctx.fillText(track.name, 758, 392);
- ctx.font = "600 14.5px system-ui, sans-serif";
+ T(ctx, track.name, 758, 392, 800, 30, "#ffffff");
+ F(ctx, 600, 14.5);
  ctx.fillStyle = "#cfe2f7";
  const dots = "●".repeat(track.difficulty) + "○".repeat(5 - track.difficulty);
  ctx.fillText(track.place + " · " + track.laps + " laps · gold " + formatTime(track.gold) + " · difficulty " + dots, 758, 416);
  ctx.fillText(countCorners(track) + " corners · home weather " + weatherById(track.weather).name, 758, 438);
- ctx.font = "500 14px system-ui, sans-serif";
+ F(ctx, 500, 14);
  wrapText(ctx, track.blurb, 758, 462, 440, 17);
  drawButton(ctx, ui, "track-prev", 758, 480, 42, 32, "◀");
  drawButton(ctx, ui, "track-next", 808, 480, 42, 32, "▶");
- ctx.font = "600 13px system-ui, sans-serif";
- ctx.fillStyle = "#8fa9c9";
- ctx.fillText("TRACK " + (ui.trackIdx + 1) + "/" + TRACKS.length, 862, 501);
+ T(ctx, "TRACK " + (ui.trackIdx + 1) + "/" + TRACKS.length, 862, 501, 600, 13, "#8fa9c9");
 
  WEATHERS.forEach((w, i) => {
   const x = 500 + i * 124;
@@ -205,35 +165,23 @@ export function drawTitle(ctx, ui) {
   ctx.lineWidth = selected ? 2.5 : 1.5;
   ctx.stroke();
   addButton(ui, "weather:" + w.id, x, 532, 116, 52);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 13px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(w.name, x + 58, 556);
-  ctx.font = "500 11.5px system-ui, sans-serif";
-  ctx.fillStyle = "#bcd6f5";
-  ctx.fillText("grip " + Math.round(w.grip * 100) + "%", x + 58, 574);
+  T(ctx, w.name, x + 58, 556, 700, 13, "#ffffff");
+  T(ctx, "grip " + Math.round(w.grip * 100) + "%", x + 58, 574, 500, 11.5, "#bcd6f5");
   ctx.textAlign = "left";
  });
 
  drawButton(ctx, ui, "start", 500, 596, 740, 62, ui.cupMode ? "START CUP — " + cup.name.toUpperCase() : "START RACE", { primary: true, fontSize: 26 });
- ctx.fillStyle = "#8fa9c9";
- ctx.font = "600 12.5px system-ui, sans-serif";
- ctx.fillText("APEX CHAIN · GOLDEN APEX · CHAIN BURN · GHOST RIVAL · 12 TRACKS · 12 CARS / 4 TIERS · 16-CAR GRID · 5 MODES · " + totalCorners() + " CORNERS", 40, 715);
+ T(ctx, "APEX CHAIN · BRAKING LINE · GOLDEN APEX · GHOST RIVAL · 12 TRACKS · 12 CARS / 4 TIERS · 16-CAR GRID · " + totalCorners() + " CORNERS", 40, 715, 600, 12.5, "#8fa9c9");
 }
 
 export function drawGarage(ctx, ui) {
  const profile = ui.profile;
  drawBackdrop(ctx, ui, weatherById("night"), "neon");
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 42px system-ui, sans-serif";
- ctx.fillText("GARAGE", 40, 64);
- ctx.font = "600 17px system-ui, sans-serif";
- ctx.fillStyle = "#dbe9fa";
- ctx.fillText("12 cars, 4 tiers, 24 parts. Higher tiers steer sharper, burn hotter.", 42, 90);
+ T(ctx, "GARAGE", 40, 64, 800, 42, "#ffffff");
+ T(ctx, "12 cars, 4 tiers, 24 parts. Higher tiers steer sharper, burn hotter.", 42, 90, 600, 17, "#dbe9fa");
  drawPanel(ctx, VIEW_W - 330, 24, 290, 52);
- ctx.fillStyle = "#ffd23f";
- ctx.font = "800 22px system-ui, sans-serif";
- ctx.fillText("CREDITS " + profile.credits.toLocaleString("en-US"), VIEW_W - 310, 58);
+ T(ctx, "CREDITS " + profile.credits.toLocaleString("en-US"), VIEW_W - 310, 58, 800, 22, "#ffd23f");
  drawButton(ctx, ui, "back", 40, 106, 120, 40, "◀ BACK");
 
  CARS.forEach((car, i) => {
@@ -251,26 +199,18 @@ export function drawGarage(ctx, ui) {
   ctx.stroke();
   addButton(ui, "garage-car:" + car.id, x, y, 186, 112);
   drawCarSprite(ctx, x + 93, y + 62, 120, car, {});
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 14px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(car.name, x + 93, y + 84);
-  ctx.font = "600 11.5px system-ui, sans-serif";
-  ctx.fillStyle = owned ? "#7dff8a" : "#ffb340";
-  ctx.fillText(owned ? (selected ? "SELECTED" : "OWNED") : car.price.toLocaleString("en-US") + " CR", x + 93, y + 102);
+  T(ctx, car.name, x + 93, y + 84, 700, 14, "#ffffff");
+  T(ctx, owned ? (selected ? "SELECTED" : "OWNED") : car.price.toLocaleString("en-US") + " CR", x + 93, y + 102, 600, 11.5, owned ? "#7dff8a" : "#ffb340");
   ctx.textAlign = "left";
  });
 
  drawPanel(ctx, 850, 162, 390, 366);
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 22px system-ui, sans-serif";
- ctx.fillText("PARTS · 24", 874, 196);
+ T(ctx, "PARTS · 24", 874, 196, 800, 22, "#ffffff");
  UPGRADE_TRACKS.forEach((track, i) => {
   const y = 216 + i * 50;
   const level = profile.upgrades[track.id] || 0;
-  ctx.fillStyle = "#dbe9fa";
-  ctx.font = "700 15px system-ui, sans-serif";
-  ctx.fillText(track.name + " · " + track.stat, 874, y);
+  T(ctx, track.name + " · " + track.stat, 874, y, 700, 15, "#dbe9fa");
   for (let p = 0; p < 4; p++) {
    ctx.fillStyle = p < level ? "#38b6ff" : "rgba(255,255,255,0.18)";
    roundRect(ctx, 874 + p * 26, y + 8, 20, 10, 4);
@@ -279,25 +219,17 @@ export function drawGarage(ctx, ui) {
   if (level < 4) {
    drawButton(ctx, ui, "buy:" + track.id, 1096, y - 14, 120, 34, track.levels[level].cost.toLocaleString("en-US") + " CR");
   } else {
-   ctx.fillStyle = "#7dff8a";
-   ctx.font = "800 14px system-ui, sans-serif";
-   ctx.fillText("MAX", 1128, y + 6);
+   T(ctx, "MAX", 1128, y + 6, 800, 14, "#7dff8a");
   }
  });
- if (ui.garageMessage) {
-  ctx.fillStyle = "#ffd23f";
-  ctx.font = "700 15px system-ui, sans-serif";
-  ctx.fillText(ui.garageMessage, 874, 512);
- }
+ if (ui.garageMessage) T(ctx, ui.garageMessage, 874, 512, 700, 15, "#ffd23f");
 
  const car = CARS.find((c) => c.id === profile.carId) || CARS[0];
  const stats = applyUpgrades(car, profile.upgrades);
  drawPanel(ctx, 40, 536, 800, 168);
  drawCarSprite(ctx, 220, 664, 280, car, {});
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 28px system-ui, sans-serif";
- ctx.fillText(car.name + " · " + car.cls + " · " + tierById(car.tier).name, 400, 580);
- ctx.font = "500 14px system-ui, sans-serif";
+ T(ctx, car.name + " · " + car.cls + " · " + tierById(car.tier).name, 400, 580, 800, 28, "#ffffff");
+ F(ctx, 500, 14);
  ctx.fillStyle = "#cfe2f7";
  wrapText(ctx, car.blurb, 400, 604, 400, 17);
  drawStatBar(ctx, "TOP", (stats.top - 0.85) / 0.4, 400, 634, 320, "");
@@ -315,25 +247,17 @@ export function drawResults(ctx, ui) {
  drawBackdrop(ctx, ui, weatherById(result.weather), race.track.theme);
  ctx.textAlign = "center";
  const won = result.position === 1;
- ctx.fillStyle = won ? "#ffd23f" : "#ffffff";
- ctx.font = "800 56px system-ui, sans-serif";
  const headline = result.mode === "tt"
   ? (result.medal ? result.medal + " MEDAL" : "TIME TRIAL")
   : won ? "VICTORY — P1" : "P" + result.position + " FINISH";
- ctx.fillText(headline, VIEW_W / 2, 76);
- ctx.font = "600 18px system-ui, sans-serif";
- ctx.fillStyle = "#dbe9fa";
+ T(ctx, headline, VIEW_W / 2, 76, 800, 56, won ? "#ffd23f" : "#ffffff");
  const sub = race.track.name + " · " + weatherById(result.weather).name + " · " + formatTime(result.time) +
   (result.bestLap ? " · best lap " + formatTime(result.bestLap) : "");
- ctx.fillText(sub, VIEW_W / 2, 104);
+ T(ctx, sub, VIEW_W / 2, 104, 600, 18, "#dbe9fa");
  if (result.photoFinish) {
-  ctx.fillStyle = "#ff5470";
-  ctx.font = "800 30px system-ui, sans-serif";
-  ctx.fillText("PHOTO FINISH — " + formatDelta(result.marginSeconds).replace("+", "") + "s at the line!", VIEW_W / 2, 132);
+  T(ctx, "PHOTO FINISH — " + formatDelta(result.marginSeconds).replace("+", "") + "s at the line!", VIEW_W / 2, 132, 800, 30, "#ff5470");
  } else if (result.marginSeconds !== null && result.mode === "gp") {
-  ctx.font = "600 16px system-ui, sans-serif";
-  ctx.fillStyle = "#bcd6f5";
-  ctx.fillText(won ? "Won by " + result.marginSeconds.toFixed(2) + "s" : "Gap to the car ahead: " + result.marginSeconds.toFixed(2) + "s", VIEW_W / 2, 140);
+  T(ctx, won ? "Won by " + result.marginSeconds.toFixed(2) + "s" : "Gap to the car ahead: " + result.marginSeconds.toFixed(2) + "s", VIEW_W / 2, 140, 600, 16, "#bcd6f5");
  }
  ctx.textAlign = "left";
 
@@ -346,25 +270,18 @@ export function drawResults(ctx, ui) {
   if (!row) return;
   const x = podiumX[idx];
   const baseY = 306;
-  ctx.fillStyle = idx === 0 ? "#c9a227" : idx === 1 ? "#9aa7b8" : "#a8734a";
-  ctx.fillRect(x - 80, baseY - podiumH[idx], 160, podiumH[idx]);
-  ctx.fillStyle = "#101827";
-  ctx.font = "800 30px system-ui, sans-serif";
+  R(ctx, x - 80, baseY - podiumH[idx], 160, podiumH[idx], idx === 0 ? "#c9a227" : idx === 1 ? "#9aa7b8" : "#a8734a");
   ctx.textAlign = "center";
-  ctx.fillText(String(idx + 1), x, baseY - podiumH[idx] + 36);
+  T(ctx, String(idx + 1), x, baseY - podiumH[idx] + 36, 800, 30, "#101827");
   const carObj = race.cars.find((c) => c.name === row.name);
   if (carObj) drawCarSprite(ctx, x, baseY - podiumH[idx] - 6, 138, carObj, {});
-  ctx.fillStyle = row.isPlayer ? "#ffd23f" : "#ffffff";
-  ctx.font = "700 16px system-ui, sans-serif";
-  ctx.fillText(row.isPlayer ? "YOU" : row.name.toUpperCase(), x, baseY + 24);
+  T(ctx, row.isPlayer ? "YOU" : row.name.toUpperCase(), x, baseY + 24, 700, 16, row.isPlayer ? "#ffd23f" : "#ffffff");
   ctx.textAlign = "left";
  });
 
  drawPanel(ctx, 60, 372, 420, 320);
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 19px system-ui, sans-serif";
- ctx.fillText("STANDINGS", 84, 402);
- ctx.font = "600 14.5px system-ui, sans-serif";
+ T(ctx, "STANDINGS", 84, 402, 800, 19, "#ffffff");
+ F(ctx, 600, 14.5);
  result.standings.forEach((row, i) => {
   const y = 428 + i * 16.5;
   if (y > 682) return;
@@ -378,16 +295,14 @@ export function drawResults(ctx, ui) {
 
  const s = result.stats;
  drawPanel(ctx, 510, 372, 350, 320);
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 19px system-ui, sans-serif";
- ctx.fillText("RACE REPORT", 534, 402);
+ T(ctx, "RACE REPORT", 534, 402, 800, 19, "#ffffff");
  const rows = [
   ["Launch", result.launchQuality ? result.launchQuality + (result.launchReaction !== null ? " (" + result.launchReaction.toFixed(2) + "s)" : "") : "—"],
   ["Tyre window", s.windowSeconds.toFixed(1) + "s"],
   ["Brake boosts", s.brakeBoosts + " (" + s.brakeBoostSeconds.toFixed(1) + "s)"],
-  ["Apex hits", String(s.apexHits)],
+  ["Apex hits", s.apexHits + " · golden " + (s.goldenHits || 0)],
   ["APEX CHAIN peak", "x" + (s.chainPeak || 0) + " · burns " + (s.chainBurns || 0)],
-  ["Golden apexes", String(s.goldenHits || 0)],
+  ["Brake-line hits", String(s.brakeLineHits || 0)],
   ["Top speed", s.topSpeedKmh + " km/h"],
   ["Overtakes", String(s.overtakes)],
   ["Slipstream", s.slipstreamSeconds.toFixed(1) + "s"],
@@ -399,7 +314,7 @@ export function drawResults(ctx, ui) {
   ["Contact", String(s.collisions)],
   ["Ghost", result.beatHouseGhost ? "House ghost beaten" : result.beatOwnGhost ? "Own ghost beaten" : "—"],
  ];
- ctx.font = "600 14.5px system-ui, sans-serif";
+ F(ctx, 600, 14.5);
  rows.forEach(([label, value], i) => {
   const y = 428 + i * 16.5;
   ctx.fillStyle = "#8fa9c9";
@@ -411,21 +326,11 @@ export function drawResults(ctx, ui) {
  });
 
  drawPanel(ctx, 890, 372, 330, 320);
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 19px system-ui, sans-serif";
- ctx.fillText("REWARDS", 914, 402);
- ctx.fillStyle = "#ffd23f";
- ctx.font = "800 24px system-ui, sans-serif";
- ctx.fillText("+" + ui.creditsEarned.toLocaleString("en-US") + " CREDITS", 914, 434);
- ctx.font = "600 14.5px system-ui, sans-serif";
- ctx.fillStyle = "#dbe9fa";
- if (ui.cupInfo) {
-  ctx.fillText(ui.cupInfo, 914, 462);
- }
- ctx.fillStyle = "#ffffff";
- ctx.font = "700 15px system-ui, sans-serif";
- ctx.fillText("FEATS EARNED", 914, 492);
- ctx.font = "600 14px system-ui, sans-serif";
+ T(ctx, "REWARDS", 914, 402, 800, 19, "#ffffff");
+ T(ctx, "+" + ui.creditsEarned.toLocaleString("en-US") + " CREDITS", 914, 434, 800, 24, "#ffd23f");
+ if (ui.cupInfo) T(ctx, ui.cupInfo, 914, 462, 600, 14.5, "#dbe9fa");
+ T(ctx, "FEATS EARNED", 914, 492, 700, 15, "#ffffff");
+ F(ctx, 600, 14);
  if (ui.newFeats.length === 0) {
   ctx.fillStyle = "#8fa9c9";
   ctx.fillText("None this race.", 914, 516);
@@ -436,9 +341,7 @@ export function drawResults(ctx, ui) {
    ctx.fillText("★ " + (feat ? feat.name : id), 914, 516 + i * 20);
   });
  }
- ctx.fillStyle = "#bcd6f5";
- ctx.font = "600 13.5px system-ui, sans-serif";
- ctx.fillText("Balance: " + ui.profile.credits.toLocaleString("en-US") + " CR · Feats " + ui.profile.feats.length + "/" + FEATS.length, 914, 664);
+ T(ctx, "Balance: " + ui.profile.credits.toLocaleString("en-US") + " CR · Feats " + ui.profile.feats.length + "/" + FEATS.length, 914, 664, 600, 13.5, "#bcd6f5");
 
  if (ui.cupNext) {
   drawButton(ctx, ui, "cup-next", VIEW_W / 2 - 260, 344, 240, 44, "NEXT CUP RACE", { primary: true });
@@ -450,13 +353,10 @@ export function drawResults(ctx, ui) {
 }
 
 export function drawPause(ctx, ui) {
- ctx.fillStyle = "rgba(6,12,26,0.7)";
- ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+ R(ctx, 0, 0, VIEW_W, VIEW_H, "rgba(6,12,26,0.7)");
  drawPanel(ctx, VIEW_W / 2 - 210, 220, 420, 280);
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 40px system-ui, sans-serif";
  ctx.textAlign = "center";
- ctx.fillText("PAUSED", VIEW_W / 2, 290);
+ T(ctx, "PAUSED", VIEW_W / 2, 290, 800, 40, "#ffffff");
  ctx.textAlign = "left";
  drawButton(ctx, ui, "resume", VIEW_W / 2 - 140, 320, 280, 48, "RESUME", { primary: true });
  drawButton(ctx, ui, "restart", VIEW_W / 2 - 140, 380, 280, 48, "RESTART RACE");
@@ -466,28 +366,24 @@ export function drawPause(ctx, ui) {
 export function drawHelp(ctx, ui) {
  drawBackdrop(ctx, ui, weatherById("day"), "coast");
  drawPanel(ctx, 140, 60, 1000, 600);
- ctx.fillStyle = "#ffffff";
- ctx.font = "800 38px system-ui, sans-serif";
- ctx.fillText("HOW TO RACE", 180, 118);
+ T(ctx, "HOW TO RACE", 180, 118, 800, 38, "#ffffff");
  const lines = [
-  ["Drive", "Arrow keys or WASD. Space/Z nitro, Shift/X drift, C burns a x3+ APEX CHAIN."],
+  ["Drive", "Arrows/WASD. Space/Z nitro, Shift/X drift, C burns a x3+ APEX CHAIN."],
   ["Start lights", "Throttle within 0.22s for PERFECT; early is a jump start."],
-  ["Tyre window", "Inside the white TYRE band you grip 5% harder. Cooling widens it."],
+  ["Tyre window", "In the white TYRE band you grip 5% harder. Cooling widens it."],
   ["Brake boost", "Bank BRAKE heat, spend it on throttle."],
-  ["APEX CHAIN", "Stack apexes for multiplier; GOLDEN APEX pays double; C burns x3+ for a burst. Chain bends the ghost delta."],
+  ["APEX CHAIN", "Stack apexes for multiplier; GOLDEN APEX pays double; C burns x3+ for a burst."],
   ["Ghost rival", "Your best lap replays beside you from lap two."],
   ["Slipstream", "Tow rivals for nitro, then pass."],
-  ["Braking boards", "3-2-1 boards mark tight corners."],
+  ["Braking line", "Amber line = braking zone. Brake on it, clip the apex: BRAKE LINE HIT. Boards 3-2-1 count down."],
   ["Modes", "GP · TT · Drift · Knockout · Heat Run + 4 cups."],
   ["Garage", "Buy cars and 24 parts. Progress saves locally."],
  ];
  let y = 156;
  for (const [title, body] of lines) {
-  ctx.fillStyle = "#38e1ff";
-  ctx.font = "800 17px system-ui, sans-serif";
-  ctx.fillText(title, 180, y);
+  T(ctx, title, 180, y, 800, 17, "#38e1ff");
+  F(ctx, 500, 15);
   ctx.fillStyle = "#e6f0fc";
-  ctx.font = "500 15px system-ui, sans-serif";
   y = wrapText(ctx, body, 180, y + 22, 920, 19) + 16;
  }
  drawButton(ctx, ui, "back", 180, 600, 160, 44, "◀ BACK", { primary: true });

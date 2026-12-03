@@ -83,7 +83,7 @@ export function buildSegments(track) {
    const c = prevCurve + (curve - prevCurve) * blend;
    const h = prevHill + (hill - prevHill) * blend;
    y += h * 14;
-   segs.push({ index: segs.length, curve: c, y, objects: [], board: 0, apex: false });
+   segs.push({ index: segs.length, curve: c, y, objects: [], board: 0, apex: false, brakeLine: 0, brakeDist: -1, brakeDir: 0, brakeX: 0 });
   }
   prevCurve = curve;
   prevHill = hill;
@@ -107,9 +107,25 @@ export function buildSegments(track) {
    }
    nextObject = i + 3 + Math.floor(rng() * 6);
   }
-  if (Math.abs(seg.curve) >= 3.4 && (i === 0 || Math.abs(segs[i - 1].curve) < 3.4)) {
-   for (const [back, label] of [[18, 3], [12, 2], [6, 1]]) {
-    segs[(i - back + segs.length) % segs.length].board = label;
+  if (Math.abs(seg.curve) >= 3.0 && (i === 0 || Math.abs(segs[i - 1].curve) < 3.0)) {
+   if (Math.abs(seg.curve) >= 3.4) {
+    for (const [back, label] of [[18, 3], [12, 2], [6, 1]]) {
+     segs[(i - back + segs.length) % segs.length].board = label;
+    }
+   }
+   const severity = clamp(0.45 + (Math.abs(seg.curve) - 3.4) * 0.3, 0.35, 1);
+   const zoneLen = 18 + Math.round(severity * 10);
+   const dir = Math.sign(seg.curve) || 1;
+   for (let back = zoneLen; back >= 1; back--) {
+    const s = segs[(i - back + segs.length) % segs.length];
+    const t = 1 - back / (zoneLen + 1);
+    const intensity = severity * (0.25 + 0.75 * t * t);
+    if (intensity > s.brakeLine) s.brakeLine = intensity;
+    if (s.brakeDist < 0 || back < s.brakeDist) {
+     s.brakeDist = back;
+     s.brakeDir = dir;
+     s.brakeX = -dir * 0.35 * (1 - t) + dir * 0.45 * t;
+    }
    }
   }
  }
@@ -181,4 +197,24 @@ export function buildMapPoints(segs) {
 
 export function cornerSpeedFraction(curve) {
  return clamp(1.12 - Math.abs(curve) * 0.145, 0.30, 1.0);
+}
+
+export function brakePointAhead(segs, index, maxSegs = 70) {
+ for (let d = 0; d <= maxSegs; d++) {
+  const s = segs[(index + d) % segs.length];
+  if (s.brakeLine >= 0.32) return d;
+ }
+ return -1;
+}
+
+export function brakingLineStats(segs) {
+ let painted = 0;
+ let boards = 0;
+ let peak = 0;
+ for (const s of segs) {
+  if (s.brakeLine > 0) painted++;
+  if (s.board > 0) boards++;
+  if (s.brakeLine > peak) peak = s.brakeLine;
+ }
+ return { painted, boards, peak };
 }

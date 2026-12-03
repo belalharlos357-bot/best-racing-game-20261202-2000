@@ -96,7 +96,7 @@ export const FEATS = [
  { id: "top-speed", name: "300 Club", desc: "Reach 300 km/h" },
  { id: "drift-5k", name: "Drift Apprentice", desc: "Drift 5,000" },
  { id: "drift-15k", name: "Drift King", desc: "Drift 15,000" },
- { id: "chain-5", name: "Chain Reaction", desc: "Drift chain x5" },
+ { id: "brake-line-8", name: "Line Discipline", desc: "8 brake-line hits" },
  { id: "gold-medal", name: "Gold Standard", desc: "Beat a gold par" },
  { id: "ghost-beater", name: "Ghost Buster", desc: "Beat the house ghost" },
  { id: "ghost-self", name: "Beat Yourself", desc: "Beat your own ghost lap" },
@@ -113,7 +113,7 @@ export const FEATS = [
  { id: "garage-24", name: "Master Tuner", desc: "Own 24 parts" },
  { id: "five-wins", name: "Serial Winner", desc: "Win five races" },
  { id: "apex-legend", name: "Apex Legend", desc: "Win the Apex Cup" },
- { id: "window-master", name: "Window Master", desc: "Window 40s" },
+ { id: "brake-line-16", name: "Brake Point Master", desc: "16 brake-line hits" },
  { id: "chain-burn", name: "Burn The Chain", desc: "Burn chain x3" },
  { id: "apex-chain", name: "Apex Chain", desc: "Chain of five" },
  { id: "perfect-launch", name: "Perfect Launch", desc: "Beat the lights out cleanly" },
@@ -164,7 +164,7 @@ export function evaluateFeats(profile, result) {
  award("top-speed", (stats.topSpeedKmh || 0) >= 300);
  award("drift-5k", (stats.driftScore || 0) >= 5000);
  award("drift-15k", (stats.driftScore || 0) >= 15000);
- award("chain-5", (stats.maxChain || 0) >= 5);
+ award("brake-line-8", (stats.brakeLineHits || 0) >= 8);
  award("gold-medal", result.medal === "GOLD");
  award("ghost-beater", result.beatHouseGhost === true);
  award("ghost-self", result.beatOwnGhost === true);
@@ -182,7 +182,7 @@ export function evaluateFeats(profile, result) {
  award("garage-24", ownedUpgrades >= 24);
  award("five-wins", profile.wins >= 5);
  award("apex-legend", result.cupId === "apex" && result.cupPosition === 1);
- award("window-master", (stats.windowSeconds || 0) >= 40);
+ award("brake-line-16", (stats.brakeLineHits || 0) >= 16);
  award("chain-burn", (stats.chainBurns || 0) >= 3);
  award("apex-chain", (stats.chainPeak || 0) >= 5);
  award("perfect-launch", result.launchQuality === "PERFECT");

@@ -1,16 +1,17 @@
 
 import { createRace, stepRace } from "./race.js";
+import { segmentAt } from "./tracks.js";
 import { botInput, generateHouseGhost } from "./bot.js";
 import { createEffects, updateEffects, emitDriftSmoke, emitConfetti } from "./effects.js";
 import { createView } from "./render.js";
 import { freshProfile, evaluateFeats, CREDITS_TABLE } from "./progression.js";
 
 export const BOT_BESTS = {
- gp: "BOT BEST P1 · CHAIN x5 · 3 BURNS · AZURE COAST",
- tt: "BOT BEST 0:21.67 GOLD · AZURE COAST",
+ gp: "BOT BEST P1 · CHAIN x7 · 7 BURNS · AZURE COAST",
+ tt: "BOT BEST 0:21.58 GOLD · AZURE COAST",
  drift: "BOT BEST 47,141 PTS · NEON DISTRICT",
  knockout: "BOT BEST P1 · LAST CAR STANDING",
- heat: "BOT BEST 14,963 PTS · VOLCANO RIDGE",
+ heat: "BOT BEST 17,916 PTS · VOLCANO RIDGE",
 };
 
 function baseUi(profile) {
@@ -48,6 +49,23 @@ function coverCandidateScore(race) {
  const lapDist = ((player.progress % race.trackLen) + race.trackLen) % race.trackLen;
  const gDz = (race.chain.goldenSeg * 200 - lapDist + race.trackLen) % race.trackLen;
  let score = 4 + race.chain.count * 3 + (race.chain.count >= 3 ? 8 : 0) + (gDz < 12000 ? 8 : 0) + (gDz < 6000 ? 8 : 0) + (gDz > 30000 ? -12 : 0) + (player.burnT > 0 ? 2 : 0);
+ const segNow = race.segments[Math.floor((((player.progress % race.trackLen) + race.trackLen) % race.trackLen) / 200) % race.segments.length];
+ let brakeAhead = 0;
+ let boardDist = -1;
+ for (let d = 0; d < 45; d++) {
+  const s = race.segments[(segNow.index + d) % race.segments.length];
+  if (s.brakeLine > 0.3) brakeAhead++;
+  if (s.board > 0 && boardDist < 0) boardDist = d;
+ }
+ if (brakeAhead >= 10) score += 12;
+ else if (brakeAhead >= 6) score += 6;
+ if (boardDist >= 3 && boardDist <= 26) score += 30;
+ else if (boardDist > 26) score += 6;
+ if (segNow.brakeLine > 0.12 && segNow.brakeDist >= 9) score += 18;
+ if (segNow.brakeLine > 0.25 && segNow.brakeDist >= 5) score += 8;
+ if (segNow.brakeLine > 0.3 && player.braking) score += 6;
+ if (race.stats.brakeLineHits >= 3) score += 3;
+ if (player.drifting) score -= 6;
  if (ghostOffset > 220 && ghostOffset < 480) score += 1;
  score += Math.min(rivalsFar + rivalsNear * 0.5, 3);
  if (player.position >= 2 && player.position <= 6) score += 2;
@@ -76,7 +94,17 @@ function stageCover(seed) {
  const targetStep = best.step >= 0 ? best.step : 60 * 40;
  for (let i = 0; i <= targetStep && race.phase !== "finished"; i++) stepBot(race, false, { burnAt: 99 });
  race.player.meter = Math.max(race.player.meter, 72);
- for (let i = 0; i < 2; i++) stepBot(race, true, { burnAt: 99 });
+ const coverSeg = segmentAt(race.segments, race.player.progress);
+ if (coverSeg.brakeLine > 0.12 && coverSeg.brakeDist >= 4) {
+  const brakeInput = botInput(race, { burnAt: 99 });
+  brakeInput.brake = true;
+  brakeInput.throttle = false;
+  brakeInput.nitro = false;
+  race._lastSteer = brakeInput.steer;
+  stepRace(race, brakeInput);
+ } else {
+  for (let i = 0; i < 2; i++) stepBot(race, true, { burnAt: 99 });
+ }
  const fx = createEffects(seed);
  updateEffects(fx, 0.016, "day", 1280, 720);
  const ui = baseUi(freshProfile());
@@ -84,7 +112,7 @@ function stageCover(seed) {
  const lapIndex = Math.floor(race.player.progress / race.trackLen);
  ui.banner = {
   text: lapIndex >= 2 ? "FINAL LAP" : "LAP 2",
-  sub: "APEX CHAIN x" + race.chain.count + " — golden apex ahead, ghost alongside",
+  sub: "APEX CHAIN x" + race.chain.count + " — braking line ahead, ghost alongside",
   t: 0.45, dur: 2.4, color: "#ffffff",
  };
  return { screen: "race", race, ui, fx, view: createView(seed) };
@@ -149,6 +177,8 @@ function stageFinish(seed) {
   { carId: "kestrel", upgrades: { engine: 3, tires: 3, nitro: 2, aero: 2, brakes: 2, cooling: 2 }, seed: 2026 },
   { carId: "volt", upgrades: lightUpgrades, seed: 99 },
   { carId: "kestrel", upgrades: {}, seed: 777 },
+  { carId: "kestrel", upgrades: lightUpgrades, seed: 3 },
+  { carId: "volt", upgrades: {}, seed: 314 },
  ];
  let race = null;
  let fallback = null;

@@ -1,6 +1,6 @@
 
 import { clamp } from "./random.js";
-import { cornerSpeedFraction } from "./tracks.js";
+import { cornerSpeedFraction, segmentAt } from "./tracks.js";
 import { gripCornerFactor } from "./weather.js";
 import { BASE_MAX_SPEED, upcomingCurve, racingLineX, createRace, stepRace, tyreState } from "./race.js";
 
@@ -33,15 +33,6 @@ export function botInput(race, options = {}) {
   }
  }
  let desiredX = racingLineX(curveNear);
- if (race.apexSegs && race.apexSegs.length) {
-  const lapDist = ((car.progress % race.trackLen) + race.trackLen) % race.trackLen;
-  let bestDz = Infinity; let bestSeg = -1;
-  for (const idx of race.apexSegs) {
-   const dz = (idx * 200 - lapDist + race.trackLen) % race.trackLen;
-   if (dz < bestDz) { bestDz = dz; bestSeg = idx; }
-  }
-  if (bestSeg >= 0 && bestDz < 2200) desiredX = racingLineX(race.segments[bestSeg].curve);
- }
  let passing = false;
  if (ahead && aheadDz < 130 && Math.abs(ahead.x - car.x) < 0.55) {
   desiredX = car.x;
@@ -58,9 +49,22 @@ export function botInput(race, options = {}) {
   }
   if (!passing && aheadDz < 300) limit = Math.min(limit, ahead.speed * 1.03 + 200);
  }
+ if (race.apexSegs && race.apexSegs.length && aheadDz >= 160) {
+  const lapDist = ((car.progress % race.trackLen) + race.trackLen) % race.trackLen;
+  let bestDz = Infinity; let bestSeg = -1;
+  for (const idx of race.apexSegs) {
+   const dz = (idx * 200 - lapDist + race.trackLen) % race.trackLen;
+   if (dz < bestDz) { bestDz = dz; bestSeg = idx; }
+  }
+  if (bestSeg >= 0 && bestDz < 2200) desiredX = racingLineX(race.segments[bestSeg].curve);
+ }
 
+ const segNow = segmentAt(race.segments, car.progress);
+ if (!passing && race.mode !== "drift" && race.mode !== "tt" && segNow.brakeLine > 0.25 && segNow.brakeDist > 12 && aheadDz > 1000) desiredX = segNow.brakeX;
  const input = { steer: 0, throttle: false, brake: false, drift: false, nitro: false, burn: false };
- if (car.speed > limit + 150) input.brake = true;
+ const zoneSlack = race.mode === "tt" ? 150 : race.mode === "heat" ? 90 : 130;
+ const brakeSlack = race.mode !== "drift" && segNow.brakeLine >= 0.5 ? zoneSlack : 150;
+ if (car.speed > limit + brakeSlack) input.brake = true;
  else input.throttle = true;
 
  if (race.mode === "drift") {

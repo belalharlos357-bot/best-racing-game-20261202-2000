@@ -16,7 +16,7 @@ import { VIEW_W, VIEW_H, createView, renderRace } from "./render.js";
 import { MODES, drawTitle, drawGarage, drawResults, drawPause, drawHelp } from "./screens.js";
 import { stageShot, BOT_BESTS } from "./shots.js";
 
-const STORAGE_KEY = "apex-ghost-gp-v4";
+const STORAGE_KEY = "apex-ghost-gp-v5";
 
 function loadProfile() {
  try {
@@ -183,6 +183,7 @@ function boot() {
    if (event.type === "chain-burn") ui.popups.push({ text: "CHAIN BURN x" + event.power + "!", color: "#ffb340", t: 0 });
    if (event.type === "chain-lost") ui.popups.push({ text: "CHAIN LOST", color: "#ff5470", t: 0 });
    if (event.type === "brake-boost") ui.popups.push({ text: "BRAKE BOOST!", color: "#ffb340", t: 0 });
+   if (event.type === "brake-line-hit") ui.popups.push({ text: "BRAKE LINE HIT!", color: "#7dff8a", t: 0 });
    if (event.type === "lap") ui.banner = { text: "LAP " + event.lap, sub: "Last lap " + formatTime(event.lapTime), t: 0, dur: 1.8, color: "#ffffff" };
    if (event.type === "final-lap") ui.banner = { text: "FINAL LAP", sub: "Chain bends the ghost delta — burn it home", t: 0, dur: 2.2, color: "#ffffff" };
    if (event.type === "drift-bank") ui.popups.push({ text: "DRIFT BANKED +" + event.points.toLocaleString("en-US"), color: "#ffd23f", t: 0 });

@@ -1,6 +1,6 @@
 
 import { makeRng, clamp, fnvHash } from "./random.js";
-import { trackById, buildSegments, trackLength, segmentAt, cornerSpeedFraction, SEGMENT_LENGTH } from "./tracks.js";
+import { trackById, buildSegments, trackLength, segmentAt, cornerSpeedFraction, brakePointAhead, SEGMENT_LENGTH } from "./tracks.js";
 import { carById, buildGrid } from "./cars.js";
 import { weatherById, gripCornerFactor } from "./weather.js";
 import { applyUpgrades, medalForLap, POINTS_TABLE } from "./progression.js";
@@ -69,6 +69,7 @@ function makeCar(entry, weather) {
   scraping: false, sliding: false, slipstream: false, nitroActive: false,
   meter: 30, position: entry.slot, prevDz: 0, prevSegIndex: -1,
   tyre: 45, brakeHeat: 0, brakeBoosting: false, boostCd: 0, apexPulse: 0, burnT: 0, burnPower: 0,
+  brakeCharge: 0, brakeZoneId: -1, brakeCounted: false,
   rival: entry.rival || null, mistakeT: 0, lineWander: 0,
   baseGrip: weather.grip * stats.grip, effGrip: weather.grip * stats.grip,
  };
@@ -105,6 +106,7 @@ export function createRace(options) {
   houseGhostLap: null, beatHouseGhost: false, beatOwnGhost: false,
   drift: { score: 0, chain: 1, chainT: 0, idleT: 0, runScore: 0 },
   heat: { score: 0 },
+  brakeCue: { distM: -1, inZone: false, onLine: false, urgent: false },
   knockout: { timer: KNOCKOUT_INTERVAL, eliminatedNames: [] },
   stats: {
    collisions: 0, overtakes: 0, placesGained: 0, slipstreamSeconds: 0,
@@ -112,6 +114,7 @@ export function createRace(options) {
    nearMisses: 0, cleanCorners: 0, windowSeconds: 0, brakeBoosts: 0,
    brakeBoostSeconds: 0, apexHits: 0, heatScore: 0,
    chainPeak: 0, chainBurns: 0, goldenHits: 0, chainScore: 0,
+   brakeLineHits: 0, brakeLineBrakes: 0, brakeLineScore: 0,
   },
   startPosition: player.position, bestPosition: player.position, lastBumpStep: -100,
   inCorner: false, cornerClean: true, result: null, message: "",
@@ -134,6 +137,7 @@ function cornerLimitFor(car, curve) {
 }
 
 function driveCar(race, car, input, dt) {
+ const st = race.stats;
  const seg = segmentAt(race.segments, car.progress);
  const ratio = clamp(car.speed / BASE_MAX_SPEED, 0, 1.3);
  car.braking = input.brake && car.speed > 60;
@@ -145,11 +149,20 @@ function driveCar(race, car, input, dt) {
  car.tyre = clamp(car.tyre, 0, 100);
  car.effGrip = car.baseGrip * tyreGripFactor(car.tyre, car.stats);
  if (car.isPlayer && tyreState(car.tyre, car.stats) === "WINDOW" && car.speed > 2000) {
-  race.stats.windowSeconds += dt;
-  if (race.mode === "heat") race.heat.score += 100 * dt;
+  st.windowSeconds += dt;
+  if (race.mode === "heat") race.heat.score += 100 * dt * (1 + race.chain.count * 0.008);
  }
 
- if (input.brake && car.speed > 500) car.brakeHeat += 46 * dt;
+ if (car.isPlayer && seg.brakeLine > 0) {
+  if (input.brake && car.speed > 800) {
+   car.brakeCharge += dt * (0.6 + 0.8 * seg.brakeLine);
+   if (!car.brakeCounted && car.brakeCharge >= 0.12) { car.brakeCounted = true; st.brakeLineBrakes++; }
+  }
+ } else if (car.isPlayer && Math.abs(seg.curve) < 2.2) {
+  car.brakeCharge = 0;
+  car.brakeCounted = false;
+ }
+ if (input.brake && car.speed > 500) car.brakeHeat += (46 + (car.isPlayer && race.mode !== "drift" ? 15 * seg.brakeLine : 0)) * dt;
  car.brakeHeat -= (4 + (car.stats.cool || 0) * 1.2) * dt;
  const wasBoosting = car.brakeBoosting;
  if (car.boostCd > 0) car.boostCd -= dt;
@@ -163,9 +176,9 @@ function driveCar(race, car, input, dt) {
   car.brakeHeat -= 30 * dt;
   car.meter += 4 * dt;
   if (car.isPlayer) {
-   race.stats.brakeBoostSeconds += dt;
+   st.brakeBoostSeconds += dt;
    if (!wasBoosting) {
-    race.stats.brakeBoosts++;
+    st.brakeBoosts++;
     race.events.push({ type: "brake-boost" });
     if (race.mode === "heat") race.heat.score += 250;
    }
@@ -178,7 +191,8 @@ function driveCar(race, car, input, dt) {
   if (ch.timer > 0) { ch.timer -= dt; if (ch.timer <= 0 && ch.count > 0) { ch.count = 0; race.events.push({ type: "chain-lost" }); } }
   if (input.burn && ch.count >= 3 && car.burnT <= 0 && car.speed > 600) {
    car.burnPower = ch.count; car.burnT = 0.9 + ch.count * 0.16;
-   race.stats.chainBurns++; race.stats.chainScore += ch.count * 150;
+   st.chainBurns++; st.chainScore += ch.count * 150;
+   if (race.mode === "heat") race.heat.score += 10 * ch.count;
    race.events.push({ type: "chain-burn", power: ch.count });
    ch.count = 0; ch.timer = 0; car.meter = clamp(car.meter + 10, 0, 100);
   }
@@ -206,7 +220,7 @@ function driveCar(race, car, input, dt) {
  if (car.slipstream && input.throttle) car.speed += 620 * dt;
  if (car.drifting && car.speed > topSpeed * 0.86) car.speed -= 2600 * dt;
 
- const limit = cornerLimitFor(car, seg.curve) * (car.isPlayer ? 1 + race.chain.count * 0.006 : 1);
+ const limit = cornerLimitFor(car, seg.curve) * (car.isPlayer ? 1 + race.chain.count * (race.mode === "drift" ? 0.006 : 0.009) : 1);
  car.sliding = false;
  if (car.speed > limit && Math.abs(seg.curve) > 0.4) {
   const excess = car.speed - limit;
@@ -218,23 +232,36 @@ function driveCar(race, car, input, dt) {
  car.x -= seg.curve * 0.10 * ratio * dt;
 
  if (car.isPlayer && seg.apex && seg.index !== car.prevSegIndex) {
-  const onLine = Math.abs(car.x - racingLineX(seg.curve)) < 0.52;
   const ch = race.chain;
-  if (onLine && car.speed >= limit * 0.70 && !car.sliding) {
-   const lapNow = Math.max(0, Math.floor(car.progress / race.trackLen));
-   const golden = seg.index === ch.goldenSeg && lapNow === ch.goldenLap;
+  const lapNow = Math.max(0, Math.floor(car.progress / race.trackLen));
+  const golden = seg.index === ch.goldenSeg && lapNow === ch.goldenLap;
+  const tol = golden ? (car.brakeCharge >= 0.12 ? 0.86 : 0.76) : 0.52;
+  const onLine = Math.abs(car.x - racingLineX(seg.curve)) < tol;
+  const apexOk = race.mode === "drift" ? !car.sliding : car.speed <= limit * 1.08;
+  if (onLine && car.speed >= limit * 0.70 && apexOk) {
    const gain = golden ? 2 : 1;
-   race.stats.apexHits++;
-   if (golden) race.stats.goldenHits++;
+   st.apexHits++;
+   if (golden) st.goldenHits++;
    ch.count = Math.min(12, ch.count + gain); ch.timer = 12;
-   race.stats.chainPeak = Math.max(race.stats.chainPeak, ch.count);
-   race.stats.chainScore += 100 * ch.count * gain;
+   st.chainPeak = Math.max(st.chainPeak, ch.count);
+   st.chainScore += 100 * ch.count * gain;
    car.meter = clamp(car.meter + 6 * gain * (1 + ch.count * 0.2), 0, 100);
    car.apexPulse = golden ? 1.4 : 0.8;
    race.events.push({ type: golden ? "golden-apex" : "apex", chain: ch.count });
    if (race.mode === "heat") race.heat.score += 150 * gain * (1 + ch.count * 0.2);
+   if (car.brakeCharge >= 0.12) {
+    car.brakeCharge = 0;
+    st.brakeLineHits++;
+    st.brakeLineScore += Math.round(100 * (1 + ch.count * 0.2));
+    if (race.mode !== "drift") {
+     car.apexPulse = golden ? 1.8 : 1.2;
+     car.meter = clamp(car.meter + 6, 0, 100);
+    }
+    race.events.push({ type: "brake-line-hit", chain: ch.count });
+    if (race.mode === "heat") race.heat.score += 22 * (1 + ch.count * 0.15);
+   }
   } else if (ch.count > 0) {
-   ch.timer = Math.min(ch.timer, 4); race.events.push({ type: "chain-miss", chain: ch.count });
+   ch.timer = Math.min(ch.timer, race.mode !== "drift" && car.brakeCharge >= 0.12 ? 7 : 4); race.events.push({ type: "chain-miss", chain: ch.count });
   }
  }
  car.prevSegIndex = seg.index;
@@ -269,7 +296,7 @@ function driveCar(race, car, input, dt) {
  if (car.nitroActive) {
   car.meter -= 34 * dt;
   if (!wasNitro && car.isPlayer) {
-   race.stats.nitroUses++;
+   st.nitroUses++;
    race.events.push({ type: "nitro" });
   }
  }
@@ -284,7 +311,7 @@ function driveCar(race, car, input, dt) {
    const gained = 140 * ratio * Math.abs(input.steer) * car.stats.drift * drift.chain * dt * 10;
    drift.runScore += gained;
    drift.score += gained;
-   race.stats.maxChain = Math.max(race.stats.maxChain, drift.chain);
+   st.maxChain = Math.max(st.maxChain, drift.chain);
   } else {
    drift.idleT += dt;
    if (drift.idleT > 2.2 && drift.chainT > 0) {
@@ -294,8 +321,8 @@ function driveCar(race, car, input, dt) {
     drift.runScore = 0;
    }
   }
-  race.stats.driftScore = Math.round(drift.score);
-  race.stats.heatScore = Math.round(race.heat.score);
+  st.driftScore = Math.round(drift.score);
+  st.heatScore = Math.round(race.heat.score);
  }
 }
 
@@ -551,8 +578,14 @@ function updatePlayerLap(race) {
  if (!inCorner && race.inCorner && race.cornerClean) {
   race.stats.cleanCorners++;
   player.meter = clamp(player.meter + 3, 0, 100);
+  if (race.mode === "heat") race.heat.score += 8 * (1 + race.chain.count * 0.2);
  }
  race.inCorner = inCorner;
+ const bp = brakePointAhead(race.segments, seg.index);
+ race.brakeCue.distM = bp < 0 ? -1 : Math.round(bp * SEGMENT_LENGTH / 10);
+ race.brakeCue.inZone = seg.brakeLine > 0;
+ race.brakeCue.onLine = seg.brakeLine > 0 && player.braking;
+ race.brakeCue.urgent = seg.brakeLine >= 0.32 && !player.braking && player.speed > 5200;
 }
 
 export function stepRace(race, playerInput) {
