@@ -2,7 +2,8 @@
 // asserts the design's promises, including the heat systems.
 // Run: node tools/bot-test.mjs [--laps]
 
-import { TRACKS, trackById, totalCorners } from "../game/src/tracks.js";
+import { TRACKS, trackById, totalCorners, buildSegments, brakingLineStats, brakePointAhead } from "../game/src/tracks.js";
+import { brakePaintFor } from "../game/src/render.js";
 import { CARS, RIVALS, GRID_SIZE, TIERS, tierById } from "../game/src/cars.js";
 import { WEATHERS } from "../game/src/weather.js";
 import { CUPS, FEATS, UPGRADE_COUNT, MEDAL_COUNT, freshProfile, evaluateFeats, medalForLap } from "../game/src/progression.js";
@@ -86,6 +87,27 @@ check("corner count", totalCorners() >= 150, totalCorners() + " apex corners acr
 check("4 car tiers", TIERS.length === 4 && new Set(CARS.map((c) => c.tier)).size === 4, TIERS.map((t) => t.name).join("/"));
 check("tier handling differs", new Set(TIERS.map((t) => t.steer)).size === 4 && new Set(TIERS.map((t) => t.burn)).size === 4, "steer+burn per tier");
 
+// ---- Braking line data + paint ---------------------------------------------
+const azureSegs = buildSegments(trackById("azure-coast"));
+const azureBrake = brakingLineStats(azureSegs);
+check("Braking line painted", azureBrake.painted >= 80, azureBrake.painted + " segments carry the line on Azure");
+check("Braking boards stand", azureBrake.boards >= 6 && [1, 2, 3].every((b) => azureSegs.some((s) => s.board === b)), azureBrake.boards + " boards (3-2-1 sets at tight corners)");
+check("Braking line peaks deep", azureBrake.peak >= 0.55, "peak intensity " + azureBrake.peak.toFixed(2));
+check("Brake point ahead found", brakePointAhead(azureSegs, 300) >= 0, "brake point " + brakePointAhead(azureSegs, 300) + " segs past seg 300");
+check("Every track has a braking line", TRACKS.every((t) => brakingLineStats(buildSegments(t)).painted >= 30), "12 circuits painted: " + TRACKS.map((t) => brakingLineStats(buildSegments(t)).painted).join("/"));
+const deepSeg = azureSegs.find((s) => s.brakeLine >= 0.55);
+const paintOff = brakePaintFor(deepSeg, false);
+const paintOn = brakePaintFor(deepSeg, true);
+check("Brake paint renders deep zone", paintOff !== null && paintOff.deep === true && paintOff.width > 0, "deep paint " + (paintOff && paintOff.color));
+check("Brake paint turns green on the brakes", paintOn !== null && paintOn.color === "#7dff8a", "braking in deep zone");
+check("Brake paint absent off-zone", brakePaintFor(azureSegs.find((s) => s.brakeLine === 0), false) === null, "no paint on straights");
+check("Brake line sweeps outside to inside", (() => {
+  const zone = azureSegs.filter((s) => s.brakeLine > 0 && s.brakeDir !== 0);
+  const early = zone.find((s) => s.brakeDist >= 20);
+  const late = zone.find((s) => s.brakeDist <= 3 && s.brakeDir === (early && early.brakeDir));
+  return !!early && !!late && Math.sign(early.brakeX) !== Math.sign(late.brakeX);
+})(), "line crosses from outside to apex side");
+
 // ---- Grand Prix ----------------------------------------------------------
 const gp = runRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: 42 });
 const gpResult = gp.race.result;
@@ -114,7 +136,14 @@ check("Photo-finish logic armed", typeof gpResult.photoFinish === "boolean" && g
   "margin " + gpResult.marginSeconds.toFixed(2) + "s, photo=" + gpResult.photoFinish);
 check("APEX CHAIN peak >= 5", gpResult.stats.chainPeak >= 5, "peak x" + gpResult.stats.chainPeak);
 check("Chain burns >= 3", gpResult.stats.chainBurns >= 3, gpResult.stats.chainBurns + " burns");
-check("Golden apexes >= 2", gpResult.stats.goldenHits >= 2, gpResult.stats.goldenHits + " golden hits");
+check("Golden apexes >= 3", gpResult.stats.goldenHits >= 3, gpResult.stats.goldenHits + " golden hits");
+check("Brake-line hits land", gpResult.stats.brakeLineHits >= 8, gpResult.stats.brakeLineHits + " hits, " + gpResult.stats.brakeLineBrakes + " braked zones, score " + gpResult.stats.brakeLineScore);
+check("GP beats CHAIN v4 time", gpResult.time <= 69.0, gpResult.time.toFixed(2) + "s vs CHAIN 69.0s");
+check("GP margin holds vs CHAIN", gpResult.marginSeconds >= 0.56, "margin " + gpResult.marginSeconds.toFixed(2) + "s vs CHAIN 0.56s");
+for (const seed of [1, 7, 123, 2024]) {
+  const alt = runRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed });
+  check("GP seed " + seed + " wins", alt.race.result.position === 1, "P" + alt.race.result.position + " " + alt.race.result.time.toFixed(1) + "s margin " + alt.race.result.marginSeconds.toFixed(2) + "s");
+}
 check("Ghost delta bends with chain", gp.chainDeltaSeen === true, "chainDelta tracked live");
 check("GP pack stays tight", spread < 12, "P1-P16 spread " + spread.toFixed(1) + "s");
 
@@ -138,14 +167,20 @@ for (const track of TRACKS) {
     "house " + tt.house.lapTime.toFixed(2));
 }
 
+const azureTT = timeTrial("azure-coast", "day");
+check("TT Azure beats CHAIN v4", azureTT.result.bestLap <= 21.67, azureTT.result.bestLap.toFixed(2) + " vs CHAIN 21.67");
+check("TT brake-line hits land", azureTT.result.stats.brakeLineHits >= 8, azureTT.result.stats.brakeLineHits + " hits on Azure TT");
+
 // ---- Drift Attack ----------------------------------------------------------
 const drift = runRace({ trackId: "neon-district", weatherId: "night", mode: "drift", carId: "sable", seed: 42 });
-check("Drift scores", drift.race.result.stats.driftScore >= 10000, drift.race.result.stats.driftScore + " pts (v3 44,227)");
+check("Drift scores", drift.race.result.stats.driftScore >= 47141, drift.race.result.stats.driftScore + " pts (CHAIN v4 47,141)");
 check("Drift chain builds", drift.race.result.stats.maxChain >= 3, "x" + drift.race.result.stats.maxChain);
 
 // ---- Heat Run ---------------------------------------------------------------
 const heat = runRace({ trackId: "volcano-ridge", weatherId: "day", mode: "heat", carId: "longhaul", seed: 42 });
-check("Heat Run scores", heat.race.result.stats.heatScore >= 4500, heat.race.result.stats.heatScore + " pts (v3 9,263)");
+check("Heat Run scores", heat.race.result.stats.heatScore >= 17000, heat.race.result.stats.heatScore + " pts (CHAIN v4 14,963, FLOW 17,865)");
+check("Heat Run brake-line contributes", heat.race.result.stats.brakeLineHits >= 5 && heat.race.result.stats.chainBurns >= 3,
+  "brake hits " + heat.race.result.stats.brakeLineHits + ", burns " + heat.race.result.stats.chainBurns + ", clean " + heat.race.result.stats.cleanCorners);
 check("Heat Run bot wins", heat.race.result.position === 1, "P" + heat.race.result.position);
 
 // ---- Knockout --------------------------------------------------------------
