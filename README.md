@@ -1,4 +1,4 @@
-# APEX CHAIN GP — Chain the Apexes, Burn the Chain, Outrun Your Ghost · Golden Apex · Sea Bridge / Volcano / Snowline Circuits · 4-Tier Cars · Photo Finishes
+# APEX CHAIN GP — Chain the Apexes, Brake on the Line, Burn the Chain, Outrun Your Ghost · Braking Line · Golden Apex · Sea Bridge / Volcano / Snowline Circuits · 4-Tier Cars · Photo Finishes
 
 [![make.fun · best-racing-game-20261202-2000](https://make.fun/badge/best-racing-game-20261202-2000.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 [![rank](https://make.fun/badge/best-racing-game-20261202-2000/belalharlos357-bot/best-racing-game-20261202-2000/rank.svg)](https://make.fun/bounty/best-racing-game-20261202-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
@@ -8,9 +8,9 @@
 
 Make.fun bounty: [best-racing-game-20261202-2000](https://make.fun/bounty/best-racing-game-20261202-2000?ref=wh5aaqez)
 
-## Chain the apexes. Burn the chain. Outrun your ghost.
+## Chain the apexes. Brake on the line. Burn the chain. Outrun your ghost.
 
-APEX CHAIN GP is a pseudo-3D grand-prix racer built around one signature system: clip apexes in a row to stack the APEX CHAIN multiplier, hunt each lap's rotating GOLDEN APEX for double chain, then BURN the chain (C) for a burst that bends your live ghost delta. Your best lap replays beside you as a translucent ghost from lap two. Sculpted parallax landmarks — a suspension bridge over the bay, a smoking volcano, snowline peaks, cliff coasts — make every circuit read at a glance, while tyre-heat windows, brake-heat boost, slipstream tows and a sixteen-car pack that stays within seconds keep every finish a photo-finish threat.
+APEX CHAIN GP is a pseudo-3D grand-prix racer built around two linked systems: the **BRAKING LINE** paints every hard corner's braking zone onto the road — an amber strip sweeping from the outside to the apex, 3-2-1 brake boards counting down, a red bar at the brake point — and braking on that line charges a BRAKE LINE HIT that pays out when you clip the apex. Clip apexes in a row to stack the APEX CHAIN multiplier, hunt each lap's rotating GOLDEN APEX for double chain, then BURN the chain (C) for a burst that bends your live ghost delta. Your best lap replays beside you as a translucent ghost from lap two. Sculpted parallax landmarks — a suspension bridge over the bay, a smoking volcano, snowline peaks, cliff coasts — make every circuit read at a glance, while tyre-heat windows, brake-heat boost, slipstream tows and a sixteen-car pack that stays within seconds keep every finish a photo-finish threat.
 
 ## What is in the game
 
@@ -23,7 +23,8 @@ APEX CHAIN GP is a pseudo-3D grand-prix racer built around one signature system:
 - **36 feats** — from Lights Out to By A Whisker (win a photo finish under 0.2 s).
 - **6 weathers** — Clear Day, Ember Dusk, Neon Night, Monsoon Rain, Harbor Fog, Alpine Snow, all with real grip and visibility effects.
 - **APEX CHAIN** — consecutive apex hits stack a multiplier (meter, grip and score all scale); each lap one golden apex pays double; burn a ×3+ chain for a burst. Chain state bends the ghost delta live.
-- **Heat systems** — tyre-heat window (+5% grip inside the band), brake-heat boost (bank heat braking, spend it accelerating), five-light launch with reaction timing and jump-start penalties, photo-finish detection, slipstream tow, braking boards at 3-2-1, handbrake drift chains ×1–×5, nitro, off-road slowdown, contact bumps, near misses.
+- **BRAKING LINE** — every corner at curve ≥3.0 gets a painted braking zone: an amber-to-orange strip sweeping outside-to-apex, a red brake-point bar, 3-2-1 boards on the hardest corners (board 1 flashes BRAKE), a live HUD cue (BRAKE POINT Nm / BRAKE NOW! / ON THE BRAKE LINE) and an orange minimap marker. Braking inside the zone charges the hit; clipping the apex cashes it for a stronger apex pulse, meter and Heat points. The bot pilot drives the same line — it is a skill system, not decoration.
+- **Heat systems** — tyre-heat window (+5% grip inside the band), brake-heat boost (bank heat braking, spend it accelerating), five-light launch with reaction timing and jump-start penalties, photo-finish detection, slipstream tow, handbrake drift chains ×1–×5, nitro, off-road slowdown, contact bumps, near misses.
 - **Ghost Rival** — your best lap sampled every 0.1 s and replayed from the next lap with a live delta; Time Trial races a house ghost pre-recorded by the bot pilot.
 
 ## Controls
@@ -46,8 +47,8 @@ node serve.ts        # then open http://127.0.0.1:8080
 ## Verify it
 
 ```bash
-node tools/bot-test.mjs   # 84 assertions: GP win beating v3, APEX CHAIN x5/3 burns/3 golden, TT gold 12/12,
-                          # heat systems, drift, knockout, cup, weather pace, determinism
+node tools/bot-test.mjs   # 103 assertions: GP win beating v4 CHAIN (67.8s, margin 1.26s), APEX CHAIN x7/7 burns/3 golden,
+                          # braking-line data/paint/hits, TT gold 12/12 (Azure 21.58), Drift 47,141, Heat 17,916, determinism
 node tools/shoot.mjs      # re-shoots the 4 staged screenshots + a smoke frame
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # builds the dossier
 ```

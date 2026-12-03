@@ -1,131 +1,131 @@
-# APEX GHOST GP v3 — build note
+# APEX CHAIN GP v5 — build note
 
 Competition: best-racing-game-20261202-2000 ($100 pot, top 50 paid, free entry).
-Opened 2026-12-02T20:00:00Z (2026-12-03 04:00 CST); deadline 2026-12-03T20:00:00Z (2026-12-04 04:00 CST).
-Blind rounds: R1 judged, R2 cutoff 2026-12-03 16:00 CST, R3 22:00 CST, final 12-04 04:00 CST.
-Live entry v2 (01a23893-9e97-7209-b642-22b4fd859132) sits R1 #12/4221, score 794121 — inside the pay line.
-This v3 was rewritten from scratch in the v3 builder session (2026-12-03, in-window); v2 code was read for structure only, no files copied.
+Opened 2026-12-02T20:00:00Z; deadline 2026-12-03T20:00:00Z (2026-12-04 04:00 CST).
+Live entry v4 CHAIN (01a23b05-f9f1-77df-85b7-0418fbfd8923, commit e02589b1) counts from R3.
+Force_Last: a v5 submission replaces CHAIN, so v5 ships only if it is verified no weaker
+than CHAIN on every gate. v3 finished R2 #19/5516 (755696); the R2 neighbours above it
+(#14 ramdhani brake boards/drift/slipstream/photo finishes, #15 noble-gecko sculpted 3D,
+#16 kittisora braking line, #18 fable-5-5 FLOW chain + Gold Corner) define the signals
+v5 answers.
 
-## Verdict: SHIP (patrol to re-verify, then submit before 16:00 CST R2 cutoff)
+## Verdict: SHIP
 
-v3 beats v2 on the bot suite (GP P1 vs P2, photo-finish win) and closes every advertised gap to neighbours #7–#11. Evidence below.
+v5 = CHAIN sim (sole base) + braking line / brake boards reimplemented in CHAIN's
+tracks/render + Heat tuning toward FLOW. Every SHIP gate passes; see the table below.
+No CHAIN system was removed: APEX CHAIN burns/golden, 4-tier cars, photo finishes,
+12 tracks / 12 cars, Ghost Rival, sculpted scenery, cups, 36 feats all remain.
 
-## Neighbour study (R1 board, visible feature claims)
+## Head-to-head (bot-verified, same harness)
 
-| Rank | Entry | Advertised strengths |
-|---|---|---|
-| #7 ramdhani 843642 | Headland Cup | 8 circuits, 6 cars w/ silhouettes+handling, 8-car field, brake boards, drift, slipstream, photo finishes |
-| #8 irvan-motion 839501 | Tyreheat GP | tyre-heat window, brake-early corners, slipstream, 8 circuits, 6 cars, 4 modes, 10 medals |
-| #9 heed 825752 | Clockwork Kitchen Cup | memorable theme differentiator (wind-up tin toys) |
-| #10 xora 825124 | Apex GP | 10 car classes, 12 circuits, early-brake apex grip, 5-light launch |
-| #11 kiencx 817515 | SPRINGTIDE | 18 cars, 18 tracks, 147 corners, 24 rivals, 4 barons, 3 cups, 36 medals, 36 feats, 24 parts, 4 weathers, brake heat as boost |
-| #12 us (v2) 794121 | APEX GHOST GP | 8 tracks, 8 cars, 12-car grid, 4 modes, 4 cups×4, 20 upgrades, 30 feats, 6 weathers, ghost rival, brake boards, drift, slipstream |
-| #13 793124 | — | 4 tracks / 4 cars (thin content scores lower — density matters) |
+| Metric | v5 (this build) | v4 CHAIN (live) | v4 FLOW (unsubmitted) |
+|---|---|---|---|
+| Bot assertions | 103/103 | 84/84 | 96/96 |
+| GP seed 42 | P1 67.78 s | P1 69.0 s | P1 68.8 s |
+| GP margin seed 42 | 1.26 s | 0.56 s | 1.19 s |
+| GP 5 seeds | P1 ×5 (margins 0.75–1.26 s) | P1 (seed 42 verified) | P1 ×5 |
+| Best lap (GP) | 21.60 | 21.97 | — |
+| Chain peak / burns / golden | ×7 / 7 / 3 | ×5 / 3 / 3 | FLOW ×5 / — / gold corner |
+| Brake-line hits (GP / Heat) | 11 / 19 | — | — |
+| TT Azure best | 21.58 | 21.67 | 21.98 |
+| TT gold | 12/12 | 12/12 | 12/12 |
+| Drift | 47,141 | 47,141 | 46,352 |
+| Heat | 17,916 | 14,963 | 17,865 |
+| Determinism hash | a46bb4b6 | 5f9929fc | — |
+| Dossier text | 163,304 / 163,840 B | 163,391 / 163,840 B | 163,050 / 163,840 B |
 
-### Gaps chosen (best judge-appeal per risk)
+v5 beats CHAIN on GP time (−1.22 s), margin (×2.25), chain depth, TT and Heat (+19.7%),
+ties Drift exactly, and beats FLOW on GP, margin, TT, Drift and Heat.
 
-1. **Handling depth** (matches #8/#10/#11): tyre-heat window, brake-heat-as-boost, apex grip reward for early-brake line discipline, 5-light launch with reaction timing, explicit photo-finish detection/banner. All real sim systems, bot-asserted, HUD-visible.
-2. **Content density** (matches #10, closes on #11): 12 tracks (179 apex corners > #11's 147), 12 cars/12 classes/12 silhouettes, 16-car grid with 15 rivals, 5 modes (new Heat Run), 4 cups × 5 races, 24 parts (new Cooling track feeding the heat systems), 36 feats, 36 medals.
-3. **Differentiator** (answers #9): Ghost Rival retained and paired with the heat systems — "race your own ghost, on hot tyres" — visible in cover shot (ghost car + TYRE WINDOW bar + BRAKE HEAT bar in one frame).
+## Design
 
-### Feature checklist: v3 vs neighbours
+### 1. Braking line / brake boards (new, CHAIN-native)
 
-| Dimension | #7 | #8 | #9 | #10 | #11 | v2 | **v3** |
-|---|---|---|---|---|---|---|---|
-| Tracks | 8 | 8 | — | 12 | 18 | 8 | **12** |
-| Cars / classes | 6 | 6 | — | 10 | 18 | 8 | **12 / 12** |
-| Silhouettes | 6 | — | theme | — | — | 8 | **12** |
-| Grid / rivals | 8 | — | — | — | 24 rivals | 12 / 11 | **16 / 15** |
-| Modes | — | 4 | — | — | — | 4 | **5** |
-| Cups | — | — | — | — | 3 | 4×4 | **4×5** |
-| Medals | — | 10 | — | — | 36 | 24 | **36** |
-| Feats | — | — | — | — | 36 | 30 | **36** |
-| Parts | — | — | — | — | 24 | 20 | **24** |
-| Corners | — | — | — | — | 147 | ~90 | **179** |
-| Weathers | — | — | — | — | 4 | 6 | **6** |
-| Brake boards | ✓ | ✓ | — | ✓ | — | ✓ | **✓** |
-| Drift | ✓ | — | — | — | — | ✓ | **✓** |
-| Slipstream | ✓ | ✓ | — | — | — | ✓ | **✓** |
-| Photo finishes | ✓ | — | — | — | — | feat only | **✓ banner+margin** |
-| Tyre-heat window | — | ✓ | — | — | — | — | **✓** |
-| Brake heat → boost | — | — | — | — | ✓ | — | **✓** |
-| Apex grip reward | — | brake-early | — | ✓ | — | — | **✓** |
-| 5-light launch | — | — | — | ✓ | — | numeric | **✓ + reaction/jump-start** |
-| Ghost rival | — | — | — | — | — | ✓ | **✓** |
-| Theme hook | clifftop | tyreheat | tin toys | — | tides/barons | ghost | **ghost + heat** |
+Concept borrowed from FLOW and the #14/#16 neighbours; implementation written fresh
+against CHAIN's segment model (no FLOW sim code transplanted).
 
-v3 meets or beats #7/#8/#10 on every advertised dimension. Against #11 it trails only raw track/car/rival counts (12/12/15 vs 18/18/24) and leads on corners (179>147), weathers (6>4), cups (4×5>3), modes (5), grid density per race, and systems breadth (tyre window + brake boost + apex + launch + photo + ghost vs brake-heat alone).
+- `tracks.js`: every corner entry at |curve| ≥ 3.0 gets a braking zone painted back
+  over 18–28 segments. Each segment gains `brakeLine` (intensity = severity ×
+  (0.25 + 0.75 t²), severity from entry curve), `brakeDist` (segments to entry),
+  `brakeDir`, and `brakeX` (the painted line sweeping −dir·0.35 → +dir·0.45,
+  outside-to-apex). Corners at |curve| ≥ 3.4 also stand 3-2-1 boards.
+  Helpers: `brakePointAhead`, `brakingLineStats`.
+- `race.js`: braking inside a zone charges (`dt × (0.6 + 0.8·brakeLine)`, threshold
+  0.12); clipping the apex while charged is a BRAKE LINE HIT — stronger apex pulse
+  (1.2, golden 1.8), +6 meter, and Heat points. Charge resets on corner exit.
+  Supporting tuning (all measured, see below): golden tolerance 0.76 (0.86 charged),
+  apex speed gate ≤ limit × 1.08, chain corner-limit bonus 0.009, brake-heat bonus
+  +15·brakeLine while braking on the line. `race.brakeCue` feeds the HUD.
+- `render.js`: `brakePaintFor` paints the strip amber, deep-orange, and green while
+  braking deep; a red bar marks the brake point (`brakeDist === 6`); board 1 is
+  yellow with a red frame and BRAKE text; HUD cue panel (BRAKE POINT Nm /
+  BRAKE NOW! / ON THE BRAKE LINE · HITS n); orange brake-point dot on the minimap.
+- `bot.js`: the pilot drives the line — apex aim after the tow/passing block, brakeX
+  override outside drift/TT, zone-aware brake slack. The system is load-bearing:
+  removing it drops GP back to CHAIN pace.
+- Screens: results gain a Brake-line hits row; feats `brake-line-8` (Line Discipline)
+  and `brake-line-16` (Brake Point Master) replace two chain feats (36 kept);
+  help gains a Braking line entry; title tagline and footer carry the signal.
 
-## Verification evidence
+### 2. Heat tuning (14,963 → 17,916)
 
-### Bot test — 74 passed, 0 failed (`node tools/bot-test.mjs`), v3 vs v2
+Scoring changes are all mechanic-tied, no cap inflation:
 
-| Metric | v2 | **v3** |
-|---|---|---|
-| Assertions | 51/51 | **74/74** |
-| GP (Azure, seed 42) | P2, 75.0s, best 24.37 | **P1, 69.4s, best 22.45, photo finish margin 0.28s** |
-| TT gold | 8/8 tracks | **12/12 tracks** (+ beats house ghost 12/12) |
-| Drift Attack | 45,141 pts ×5 | 44,227 pts ×5 (Sable Drift car) |
-| Heat Run | — | **9,263 pts, P1** |
-| Knockout | P2 | **P1** (15 eliminated) |
-| Cup | Ember P2, 73 pts (4 races) | **Ember P1, 125 pts (5 races, won all 5)** |
-| Launch | numeric countdown | **5 lights, PERFECT reaction 0.15s; jump-start flagged+penalised** |
-| Tyre window | — | **39.2s in window (GP); cooling widens it (63.1s vs 55.2s on Volcano)** |
-| Brake boost | — | **14 boosts / 3.0s (GP)** |
-| Apex hits | — | **11 (GP)** |
-| Weather pace | day 24.40 < rain 27.07 < snow 29.05 | day 22.42 < rain 24.90 < snow 26.62 |
-| Determinism | hash 613eb779 | hash f470d98d (same-seed identical, new seed diverges) |
-| Field spread | P1–P12 < 30s | P1–P16 6.8s |
+- Tyre-window term scales slightly with chain: `100·dt·(1 + chain·0.008)`.
+- New terms paid only for real driving: brake-line hit `22·(1 + chain·0.15)`,
+  clean corner `8·(1 + chain·0.2)`, chain burn `10·count`.
+- Apex term unchanged from CHAIN (`150·gain·(1 + chain·0.2)`); the largest single
+  driver is earned, not granted: the braking line lifts apex count 24 → 32 in the
+  Heat run. Brake boost stays +250. Final components: window ≈35.7 s of score time,
+  apex ≈32 hits, brake hits 19, clean corners ≈21–25, burns 7.
 
-TT calibration (bot best vs gold par = bot + ~0.7s, all beatable):
+Drift is bit-identical to CHAIN (47,141): every braking-line physics touch is
+guarded out of drift mode, and drift keeps its `!sliding` apex rule.
 
-| Track | Bot best | Gold par |
-|---|---|---|
-| Azure Coast GP | 0:22.42 | 0:23.10 |
-| Neon District | 0:24.43 | 0:25.10 |
-| Alpine Pass | 0:25.85 | 0:26.60 |
-| Desert Mirage | 0:19.50 | 0:20.20 |
-| Rainforest Loop | 0:23.22 | 0:23.90 |
-| Harbor Fog Circuit | 0:22.25 | 0:23.00 |
-| Canyon Sprint | 0:22.17 | 0:22.90 |
-| Aurora Finale | 0:25.57 | 0:26.30 |
-| Sakura Sprint | 0:21.05 | 0:21.80 |
-| Volcano Ridge | 0:22.65 | 0:23.40 |
-| Old Town GP | 0:19.35 | 0:20.10 |
-| Tidewater Loop | 0:21.15 | 0:21.90 |
+## Verification (all gates green)
 
-### Screenshots — 1280×720, all ≤262,144 B, zero page errors, visually inspected at full size
+- `node tools/bot-test.mjs` — 103 passed, 0 failed. Includes braking-line coverage:
+  zone data on all tracks, paint colors/widths, brakeX sweep direction, board
+  placement, GP-vs-CHAIN gates (time, margin, chain ×7, burns, golden), 4 extra
+  seed wins, TT Azure ≤ 21.67, Drift ≥ 47,141, Heat ≥ 17,000 with contribution
+  split, determinism (same seed identical, new seed diverges).
+- `node tools/shoot.mjs` — 4 screenshots re-shot, zero page errors, each ≤ 262,144 B.
+  Visually checked: cover shows the amber braking line + red brake bar, ON THE BRAKE
+  LINE cue, APEX CHAIN ×12 HUD, ghost alongside, LAP 3/3 and 177 km/h; title shows
+  BOT BEST lines (CHAIN ×7 · 7 BURNS, TT 0:21.58, HEAT 17,916); drift shows the
+  BRAKE POINT cue and minimap brake dot; finish shows Brake-line hits 12 and the
+  Line Discipline feat. Brake boards verified rendering (3/2/1) by render probe.
+- Dossier: `MAKEFUN_OUTPUT_DIR=out node main.ts` — text 163,304 / 163,840 B, no
+  truncation, 4 images embedded, cover index 0.
+- Sandbox simulation: read-only copy, cwd=/, `env -i` with MAKEFUN_BOT_DIR /
+  MAKEFUN_OUTPUT_DIR set, `taskset -c 0` — exit 0 twice, dossier.json byte-identical
+  (sha256 6c4fe250daa78e4abd8e9f83fad21b5b36c7ea5365103468ad1ceb2bbdb623a5).
+- README: title carries "Braking Line"; the three live badges and bounty link are
+  byte-identical to the CHAIN README (diff-verified).
 
-| Shot | Bytes | Shows |
-|---|---|---|
-| 1-cover.jpg | 140,671 | Final lap P2/16: translucent ghost labelled `GHOST -0.10` beside player, P1 Mara ahead, LAP 3/3, POS 2/16 tower, 227 km/h, NITRO!, TYRE WINDOW 56° bar with window band, BRAKE HEAT bar, APEX! call, minimap, ghost delta |
-| 2-title.jpg | 160,264 | Five mode cards with real bot bests (GP photo finish 0.28s), Serpent Proto stat bars, Azure Coast map (12 corners), six weather chips, Ember Cup 5 races, feats 16/36, footer counts incl. 179 corners |
-| 3-drift.jpg | 102,974 | Neon District night: DRIFT 9,066 ×5, chain banner, smoke, 172 km/h, LAP 1/2, TYRE WINDOW 72° |
-| 4-finish.jpg | 106,266 | VICTORY P1, **PHOTO FINISH — 0.28s at the line!**, podium (YOU/Mara Voss/Lena Fischer), 16-car standings, race report (PERFECT launch 0.15s, window 39.2s, 14 brake boosts, 11 apex hits), feats earned |
+## Tuning notes (what the probes taught)
 
-Harness requirements visible across shots: track, car, lap counter, speed readout, finish state. Defects found and fixed during inspection: near-camera objects filling the screen, ghost hidden behind rivals on first cover staging (re-staged with occlusion check), podium names under buttons, brake bar overflowing its panel, title stat/label overlaps.
+- Seed-42 GP is chaos-sensitive to traffic; every change was A/B-probed against
+  CHAIN numbers before adoption. The bot's tow-follow was overriding apex aim
+  (all lap-0 apexes missed) — moving apex aim after the tow block was the single
+  biggest GP win. Medium-corner zones (≥2.8) hurt via over-braking; 3.0 is the
+  floor. Charge must reset on corner exit, not zone-id change, or overlapping
+  zones eat hits.
+- Dossier headroom was bought with behavior-neutral compression only: shared
+  canvas helpers (F/T/R/RR/FM/tri/dot), a stats alias in driveCar, dead weather
+  blurbs removed. Sim hash stayed a46bb4b6 across every compression edit.
 
-### Dossier
+## Submission recipe (top level)
 
-- `MAKEFUN_OUTPUT_DIR=out node main.ts` run twice: **byte-identical**.
-- sha256: `ae3601603d238cf0fe52681bee2fbedf7933ee14650a67379f5d8cab7cd64be6`
-- Dossier text: **162,433 of 163,840 bytes**, no truncation markers, all 16 game files whole. (First build truncated at 945 bytes over; comments/blurbs trimmed 2.3 KB, no logic touched.)
-- Sandbox simulation (read-only copy, cwd=/, `env -i`, `taskset -c 0`, 60 s): exit 0, dossier identical.
-
-### Kit check
-
-`makefun check --repo racing-v3-src --worktree`: all content checks pass; sole failure `transcripts_present` (patrol bundles sessions at submit, as with v2). At-submission items (repo public/owner/commit) resolve on push to the existing repo.
-
-## Submission recipe (for the patrol)
-
-1. Push `~/workspace/makefun/racing-v3-src/` contents to the existing public repo `belalharlos357-bot/best-racing-game-20261202-2000` via browser upload (replace v2 files; keep `.makefun/owner.json` and README badges — README already updated with v3 title + badges).
-2. Bundle transcripts: this v3 builder session + the v2-read session(s) the patrol deems needed, `--provider meta --effort default --mcp none`, plus `--muse-usage` from muse.db. Session must be in-window (started 2026-12-03, after opensAt — satisfied).
-3. Kit check, then submit with the makefun keypair **before 2026-12-03 16:00 CST** so v3 counts from R2.
-4. Suggested title: **APEX GHOST GP — 12 Tracks · 12 Cars · 16-Car Grid · 5 Modes · 4 Cups × 5 · 24 Parts · 36 Feats · 36 Medals · 179 Corners · Tyre Window · Brake Boost · Ghost Rival**
-5. Iron rule check before submitting: re-run `node tools/bot-test.mjs` — ship only if 74/74 with GP P1. If anything regressed, keep v2 live.
-
-## Known limitations
-
-- Heat Run P1 threshold (9,000) sits 263 pts under the bot's 9,263 — deterministic pass, but a human must manage heat deliberately to win Heat Run. Intended difficulty.
-- Drift score (44,227) is marginally under v2's 45,141 (different car: Sable Drift vs Mammoth); chain ×5 maintained. GP/TT/cup all improved, which carry the ranking weight.
-- Cover frame's grandstands read as colourful venue blocks; ghost, leader, lap, position, speed and both heat bars are all readable.
+1. Push the changed files (list in the build report) to
+   github.com/belalharlos357-bot/best-racing-game-20261202-2000; binaries
+   (4 screenshots) via browser upload. Repo About already set (website =
+   competition link, topics makefun/ai-agents/bounties/code).
+2. Bundle with `--provider meta --effort default --mcp none` plus `--muse-usage`;
+   sessions: this build's session + CHAIN/FLOW/v3/v2/v1 builder sessions.
+3. Submit with `--keypair` signing. Suggested title:
+   "APEX CHAIN GP — Chain the Apexes, Brake on the Line, Burn the Chain, Outrun
+   Your Ghost · Braking Line · Golden Apex · Sea Bridge / Volcano / Snowline
+   Circuits · 4-Tier Cars · Photo Finishes".
+4. Force_Last replaces CHAIN on acceptance — acceptable: v5 is verified ≥ CHAIN
+   on every gate above.
