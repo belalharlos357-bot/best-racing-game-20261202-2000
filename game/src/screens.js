@@ -1,302 +1,131 @@
-
 import { clamp, formatTime, formatDelta } from "./random.js";
 import { TRACKS, buildSegments, buildMapPoints, countCorners, totalCorners } from "./tracks.js";
-import { CARS, tierById } from "./cars.js";
-import { WEATHERS, weatherById } from "./weather.js";
+import { CARS, tierById } from "./cars.js"; import { WEATHERS, weatherById } from "./weather.js";
 import { CUPS, FEATS, UPGRADE_TRACKS, applyUpgrades } from "./progression.js";
-import { VIEW_W, VIEW_H, drawPanel, roundRect, drawCarSprite, drawSky, F, T, R, RR } from "./render.js";
-
-export const MODES = [
+import { VIEW_W, VIEW_H, drawPanel, roundRect, drawCarSprite, drawSky, F, T, R, RR } from "./render.js"; export const MODES = [
  { id: "gp", name: "GRAND PRIX", desc: "Sixteen cars, three laps. Best lap ghosts you from lap two." },
  { id: "tt", name: "TIME TRIAL", desc: "Beat the house ghost; chase gold pars." },
  { id: "drift", name: "DRIFT ATTACK", desc: "Sideways scoring. Chain drifts, bank the points." },
  { id: "knockout", name: "KNOCKOUT", desc: "Last place out every 12s. Last car standing wins." },
  { id: "heat", name: "HEAT RUN", desc: "Window, boosts, brake-line hits and chain burns score heat." },
-];
-
-const mapCache = new Map();
-function mapPointsFor(track) {
- if (!mapCache.has(track.id)) mapCache.set(track.id, buildMapPoints(buildSegments(track)));
- return mapCache.get(track.id);
-}
-
-function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
- const words = text.split(" ");
- let line = "";
- let cy = y;
- for (const word of words) {
-  const test = line ? line + " " + word : word;
-  if (ctx.measureText(test).width > maxWidth && line) {
-   ctx.fillText(line, x, cy);
-   line = word;
-   cy += lineHeight;
-  } else line = test;
- }
- if (line) ctx.fillText(line, x, cy);
- return cy;
-}
-
-function addButton(ui, id, x, y, w, h) {
- ui.buttons.push({ id, x, y, w, h });
-}
-
-export function drawButton(ctx, ui, id, x, y, w, h, label, options = {}) {
- addButton(ui, id, x, y, w, h);
+]; const mapCache = new Map(); function mapPointsFor(track) {
+ if (!mapCache.has(track.id)) mapCache.set(track.id, buildMapPoints(buildSegments(track))); return mapCache.get(track.id); }
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) { const words = text.split(" "); let line = ""; let cy = y; for (const word of words) {
+  const test = line ? line + " " + word : word; if (ctx.measureText(test).width > maxWidth && line) {
+   ctx.fillText(line, x, cy); line = word; cy += lineHeight; } else line = test; }
+ if (line) ctx.fillText(line, x, cy); return cy; }
+function addButton(ui, id, x, y, w, h) { ui.buttons.push({ id, x, y, w, h }); }
+export function drawButton(ctx, ui, id, x, y, w, h, label, options = {}) { addButton(ui, id, x, y, w, h);
  const hover = ui.mouseX >= x && ui.mouseX <= x + w && ui.mouseY >= y && ui.mouseY <= y + h;
  ctx.fillStyle = options.primary ? (hover ? "#2f9df0" : "#1f8fe0") : hover ? "rgba(60,110,180,0.55)" : "rgba(20,40,75,0.6)";
- roundRect(ctx, x, y, w, h, 10);
- ctx.fill();
- ctx.strokeStyle = options.primary ? "#bfe6ff" : "rgba(140,190,255,0.5)";
- ctx.lineWidth = 1.5;
- ctx.stroke();
- ctx.fillStyle = "#ffffff";
- F(ctx, 800, options.fontSize || 17);
- ctx.textAlign = "center";
- ctx.fillText(label, x + w / 2, y + h / 2 + (options.fontSize || 17) * 0.36);
- ctx.textAlign = "left";
-}
-
-function drawStatBar(ctx, label, value, x, y, w, bonus) {
- T(ctx, label, x, y + 5, 700, 14, "#bcd6f5");
- const bx = x + 64;
- const bw = w - 64 - 44;
- RR(ctx, bx, y - 6, bw, 11, 5, "rgba(255,255,255,0.14)");
- RR(ctx, bx, y - 6, bw * clamp(value, 0, 1), 11, 5, "#38b6ff");
- if (bonus) T(ctx, bonus, bx + bw + 8, y + 5, 700, 13, "#ffd23f");
-}
-
-function drawBackdrop(ctx, ui, weather, theme) {
- drawSky(ctx, weather, theme, { time: ui.time || 0 });
- R(ctx, 0, VIEW_H * 0.55, VIEW_W, VIEW_H * 0.45, "rgba(6,12,26,0.45)");
-}
-
-export function drawTitle(ctx, ui) {
- const profile = ui.profile;
- const track = TRACKS[ui.trackIdx];
- const weather = weatherById(ui.weatherId);
- drawBackdrop(ctx, ui, weather, track.theme);
- ctx.textAlign = "left";
- T(ctx, "APEX CHAIN GP", 40, 72, 800, 54, "#ffffff");
+ roundRect(ctx, x, y, w, h, 10); ctx.fill(); ctx.strokeStyle = options.primary ? "#bfe6ff" : "rgba(140,190,255,0.5)";
+ ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = "#ffffff"; F(ctx, 800, options.fontSize || 17);
+ ctx.textAlign = "center"; ctx.fillText(label, x + w / 2, y + h / 2 + (options.fontSize || 17) * 0.36); ctx.textAlign = "left"; }
+function drawStatBar(ctx, label, value, x, y, w, bonus) { T(ctx, label, x, y + 5, 700, 14, "#bcd6f5"); const bx = x + 64; const bw = w - 64 - 44;
+ RR(ctx, bx, y - 6, bw, 11, 5, "rgba(255,255,255,0.14)"); RR(ctx, bx, y - 6, bw * clamp(value, 0, 1), 11, 5, "#38b6ff");
+ if (bonus) T(ctx, bonus, bx + bw + 8, y + 5, 700, 13, "#ffd23f"); }
+function drawBackdrop(ctx, ui, weather, theme) { drawSky(ctx, weather, theme, { time: ui.time || 0 });
+ R(ctx, 0, VIEW_H * 0.55, VIEW_W, VIEW_H * 0.45, "rgba(6,12,26,0.45)"); }
+export function drawTitle(ctx, ui) { const profile = ui.profile; const track = TRACKS[ui.trackIdx]; const weather = weatherById(ui.weatherId);
+ drawBackdrop(ctx, ui, weather, track.theme); ctx.textAlign = "left"; T(ctx, "APEX CHAIN GP", 40, 72, 800, 54, "#ffffff");
  T(ctx, "Chain the apexes. Brake on the line. Burn the chain. Outrun your ghost.", 42, 102, 600, 19, "#dbe9fa");
- drawPanel(ctx, VIEW_W - 330, 24, 290, 64);
- T(ctx, "CREDITS " + profile.credits.toLocaleString("en-US"), VIEW_W - 310, 54, 800, 22, "#ffd23f");
- T(ctx, "FEATS " + profile.feats.length + "/" + FEATS.length, VIEW_W - 310, 80, 800, 22, "#ffffff");
-
- MODES.forEach((mode, i) => {
-  const y = 124 + i * 92;
-  const selected = ui.modeId === mode.id;
-  ctx.fillStyle = selected ? "rgba(20,90,160,0.75)" : "rgba(8,16,32,0.72)";
-  roundRect(ctx, 40, y, 440, 84, 12);
-  ctx.fill();
-  ctx.strokeStyle = selected ? "#38e1ff" : "rgba(140,190,255,0.35)";
-  ctx.lineWidth = selected ? 2.5 : 1.5;
-  ctx.stroke();
-  addButton(ui, "mode:" + mode.id, 40, y, 440, 84);
-  T(ctx, (i + 1) + "  " + mode.name, 58, y + 30, 800, 24, "#ffffff");
-  F(ctx, 500, 13.5);
-  ctx.fillStyle = "#cfe2f7";
-  wrapText(ctx, mode.desc, 58, y + 50, 404, 16);
-  T(ctx, ui.bests[mode.id] || "", 58, y + 78, 700, 13, "#38e1ff");
- });
-
- const cup = CUPS[ui.cupIdx];
- drawPanel(ctx, 40, 592, 440, 56);
- T(ctx, "CUP: " + cup.name.toUpperCase() + " · 5 RACES", 58, 616, 800, 17, "#ffffff");
- T(ctx, cup.blurb, 58, 636, 500, 13, "#cfe2f7");
- drawButton(ctx, ui, "cup-toggle", 356, 602, 108, 38, ui.cupMode ? "CUP ON" : "CUP OFF");
- drawPanel(ctx, 40, 656, 440, 48);
+ drawPanel(ctx, VIEW_W - 330, 24, 290, 64); T(ctx, "CREDITS " + profile.credits.toLocaleString("en-US"), VIEW_W - 310, 54, 800, 22, "#ffd23f");
+ T(ctx, "FEATS " + profile.feats.length + "/" + FEATS.length, VIEW_W - 310, 80, 800, 22, "#ffffff"); MODES.forEach((mode, i) => {
+  const y = 124 + i * 92; const selected = ui.modeId === mode.id;
+  ctx.fillStyle = selected ? "rgba(20,90,160,0.75)" : "rgba(8,16,32,0.72)"; roundRect(ctx, 40, y, 440, 84, 12);
+  ctx.fill(); ctx.strokeStyle = selected ? "#38e1ff" : "rgba(140,190,255,0.35)"; ctx.lineWidth = selected ? 2.5 : 1.5;
+  ctx.stroke(); addButton(ui, "mode:" + mode.id, 40, y, 440, 84);
+  T(ctx, (i + 1) + "  " + mode.name, 58, y + 30, 800, 24, "#ffffff"); F(ctx, 500, 13.5); ctx.fillStyle = "#cfe2f7";
+  wrapText(ctx, mode.desc, 58, y + 50, 404, 16); T(ctx, ui.bests[mode.id] || "", 58, y + 78, 700, 13, "#38e1ff"); });
+ const cup = CUPS[ui.cupIdx]; drawPanel(ctx, 40, 592, 440, 56);
+ T(ctx, "CUP: " + cup.name.toUpperCase() + " · 5 RACES", 58, 616, 800, 17, "#ffffff"); T(ctx, cup.blurb, 58, 636, 500, 13, "#cfe2f7");
+ drawButton(ctx, ui, "cup-toggle", 356, 602, 108, 38, ui.cupMode ? "CUP ON" : "CUP OFF"); drawPanel(ctx, 40, 656, 440, 48);
  T(ctx, "FEATS " + profile.feats.length + "/" + FEATS.length, 58, 678, 800, 15, "#ffffff");
  const latest = profile.feats.slice(-3).map((id) => FEATS.find((f) => f.id === id)?.name).filter(Boolean).join(" · ");
  T(ctx, latest ? "Latest: " + latest : "No feats yet — go race.", 58, 696, 500, 12.5, "#cfe2f7");
- drawButton(ctx, ui, "help", 356, 662, 108, 36, "HELP");
-
- const car = CARS[ui.carIdx];
- const stats = applyUpgrades(car, profile.upgrades);
- drawPanel(ctx, 500, 124, 740, 216);
- drawCarSprite(ctx, 660, 316, 300, car, {});
- drawButton(ctx, ui, "car-prev", 522, 268, 44, 44, "◀");
- drawButton(ctx, ui, "car-next", 574, 268, 44, 44, "▶");
- T(ctx, car.name, 806, 162, 800, 32, "#ffffff");
+ drawButton(ctx, ui, "help", 356, 662, 108, 36, "HELP"); const car = CARS[ui.carIdx];
+ const stats = applyUpgrades(car, profile.upgrades); drawPanel(ctx, 500, 124, 740, 216);
+ drawCarSprite(ctx, 660, 316, 300, car, {}); drawButton(ctx, ui, "car-prev", 522, 268, 44, 44, "◀");
+ drawButton(ctx, ui, "car-next", 574, 268, 44, 44, "▶"); T(ctx, car.name, 806, 162, 800, 32, "#ffffff");
  T(ctx, car.cls.toUpperCase() + " · " + tierById(car.tier).name + " TIER · CAR " + (ui.carIdx + 1) + "/" + CARS.length, 806, 186, 600, 15, "#38e1ff");
- F(ctx, 500, 14);
- ctx.fillStyle = "#cfe2f7";
- wrapText(ctx, car.blurb, 806, 208, 400, 17);
- const owned = profile.ownedCars.includes(car.id);
- const bonus = (v) => v > 0 ? "+" + Math.round(v * 100) : "";
+ F(ctx, 500, 14); ctx.fillStyle = "#cfe2f7"; wrapText(ctx, car.blurb, 806, 208, 400, 17);
+ const owned = profile.ownedCars.includes(car.id); const bonus = (v) => v > 0 ? "+" + Math.round(v * 100) : "";
  drawStatBar(ctx, "TOP", (stats.top - 0.85) / 0.4, 806, 234, 330, bonus(stats.top - car.top));
  drawStatBar(ctx, "ACC", (stats.accel - 0.85) / 0.45, 806, 254, 330, bonus(stats.accel - car.accel));
  drawStatBar(ctx, "GRIP", (stats.grip - 0.85) / 0.4, 806, 274, 330, bonus(stats.grip - car.grip));
  drawStatBar(ctx, "DRIFT", (stats.drift - 0.8) / 0.55, 806, 294, 330, bonus(stats.drift - car.drift));
  drawStatBar(ctx, "NITRO", (stats.nitro - 0.85) / 0.45, 806, 314, 330, bonus(stats.nitro - car.nitro));
  T(ctx, owned ? "SELECTED" : "PRICE " + car.price.toLocaleString("en-US"), 522, 336, 800, 14, owned ? "#7dff8a" : "#ffb340");
- drawButton(ctx, ui, "garage", 1100, 268, 118, 44, "GARAGE");
-
- drawPanel(ctx, 500, 352, 740, 168);
- const points = mapPointsFor(track);
- ctx.strokeStyle = "#38e1ff";
- ctx.lineWidth = 3;
- ctx.beginPath();
- points.forEach((p, i) => {
-  const px = 540 + p.x * 180;
-  const py = 368 + p.y * 118;
-  if (i === 0) ctx.moveTo(px, py);
-  else ctx.lineTo(px, py);
- });
- ctx.stroke();
- T(ctx, track.name, 758, 392, 800, 30, "#ffffff");
- F(ctx, 600, 14.5);
- ctx.fillStyle = "#cfe2f7";
- const dots = "●".repeat(track.difficulty) + "○".repeat(5 - track.difficulty);
+ drawButton(ctx, ui, "garage", 1100, 268, 118, 44, "GARAGE"); drawPanel(ctx, 500, 352, 740, 168);
+ const points = mapPointsFor(track); ctx.strokeStyle = "#38e1ff"; ctx.lineWidth = 3; ctx.beginPath(); points.forEach((p, i) => {
+  const px = 540 + p.x * 180; const py = 368 + p.y * 118; if (i === 0) ctx.moveTo(px, py);
+  else ctx.lineTo(px, py); }); ctx.stroke(); T(ctx, track.name, 758, 392, 800, 30, "#ffffff"); F(ctx, 600, 14.5);
+ ctx.fillStyle = "#cfe2f7"; const dots = "●".repeat(track.difficulty) + "○".repeat(5 - track.difficulty);
  ctx.fillText(track.place + " · " + track.laps + " laps · gold " + formatTime(track.gold) + " · difficulty " + dots, 758, 416);
  ctx.fillText(countCorners(track) + " corners · home weather " + weatherById(track.weather).name, 758, 438);
- F(ctx, 500, 14);
- wrapText(ctx, track.blurb, 758, 462, 440, 17);
- drawButton(ctx, ui, "track-prev", 758, 480, 42, 32, "◀");
- drawButton(ctx, ui, "track-next", 808, 480, 42, 32, "▶");
- T(ctx, "TRACK " + (ui.trackIdx + 1) + "/" + TRACKS.length, 862, 501, 600, 13, "#8fa9c9");
-
- WEATHERS.forEach((w, i) => {
-  const x = 500 + i * 124;
-  const selected = ui.weatherId === w.id;
-  ctx.fillStyle = selected ? "rgba(20,90,160,0.8)" : "rgba(8,16,32,0.72)";
-  roundRect(ctx, x, 532, 116, 52, 10);
-  ctx.fill();
-  ctx.strokeStyle = selected ? "#38e1ff" : "rgba(140,190,255,0.35)";
-  ctx.lineWidth = selected ? 2.5 : 1.5;
-  ctx.stroke();
-  addButton(ui, "weather:" + w.id, x, 532, 116, 52);
-  ctx.textAlign = "center";
-  T(ctx, w.name, x + 58, 556, 700, 13, "#ffffff");
-  T(ctx, "grip " + Math.round(w.grip * 100) + "%", x + 58, 574, 500, 11.5, "#bcd6f5");
-  ctx.textAlign = "left";
- });
-
+ F(ctx, 500, 14); wrapText(ctx, track.blurb, 758, 462, 440, 17);
+ drawButton(ctx, ui, "track-prev", 758, 480, 42, 32, "◀"); drawButton(ctx, ui, "track-next", 808, 480, 42, 32, "▶");
+ T(ctx, "TRACK " + (ui.trackIdx + 1) + "/" + TRACKS.length, 862, 501, 600, 13, "#8fa9c9"); WEATHERS.forEach((w, i) => {
+  const x = 500 + i * 124; const selected = ui.weatherId === w.id;
+  ctx.fillStyle = selected ? "rgba(20,90,160,0.8)" : "rgba(8,16,32,0.72)"; roundRect(ctx, x, 532, 116, 52, 10);
+  ctx.fill(); ctx.strokeStyle = selected ? "#38e1ff" : "rgba(140,190,255,0.35)"; ctx.lineWidth = selected ? 2.5 : 1.5;
+  ctx.stroke(); addButton(ui, "weather:" + w.id, x, 532, 116, 52); ctx.textAlign = "center"; T(ctx, w.name, x + 58, 556, 700, 13, "#ffffff");
+  T(ctx, "grip " + Math.round(w.grip * 100) + "%", x + 58, 574, 500, 11.5, "#bcd6f5"); ctx.textAlign = "left"; });
  drawButton(ctx, ui, "start", 500, 596, 740, 62, ui.cupMode ? "START CUP — " + cup.name.toUpperCase() : "START RACE", { primary: true, fontSize: 26 });
  T(ctx, "APEX CHAIN · BRAKING LINE · GOLDEN APEX · GHOST RIVAL · 12 TRACKS · 12 CARS / 4 TIERS · 16-CAR GRID · " + totalCorners() + " CORNERS", 40, 715, 600, 12.5, "#8fa9c9");
 }
-
-export function drawGarage(ctx, ui) {
- const profile = ui.profile;
- drawBackdrop(ctx, ui, weatherById("night"), "neon");
+export function drawGarage(ctx, ui) { const profile = ui.profile; drawBackdrop(ctx, ui, weatherById("night"), "neon");
  T(ctx, "GARAGE", 40, 64, 800, 42, "#ffffff");
  T(ctx, "12 cars, 4 tiers, 24 parts. Higher tiers steer sharper, burn hotter.", 42, 90, 600, 17, "#dbe9fa");
- drawPanel(ctx, VIEW_W - 330, 24, 290, 52);
- T(ctx, "CREDITS " + profile.credits.toLocaleString("en-US"), VIEW_W - 310, 58, 800, 22, "#ffd23f");
- drawButton(ctx, ui, "back", 40, 106, 120, 40, "◀ BACK");
-
- CARS.forEach((car, i) => {
-  const col = i % 4;
-  const row = Math.floor(i / 4);
-  const x = 40 + col * 196;
-  const y = 162 + row * 122;
-  const owned = profile.ownedCars.includes(car.id);
-  const selected = profile.carId === car.id;
-  ctx.fillStyle = selected ? "rgba(20,90,160,0.75)" : "rgba(8,16,32,0.72)";
-  roundRect(ctx, x, y, 186, 112, 10);
-  ctx.fill();
-  ctx.strokeStyle = selected ? "#38e1ff" : "rgba(140,190,255,0.3)";
-  ctx.lineWidth = selected ? 2.5 : 1.2;
-  ctx.stroke();
-  addButton(ui, "garage-car:" + car.id, x, y, 186, 112);
-  drawCarSprite(ctx, x + 93, y + 62, 120, car, {});
-  ctx.textAlign = "center";
-  T(ctx, car.name, x + 93, y + 84, 700, 14, "#ffffff");
+ drawPanel(ctx, VIEW_W - 330, 24, 290, 52); T(ctx, "CREDITS " + profile.credits.toLocaleString("en-US"), VIEW_W - 310, 58, 800, 22, "#ffd23f");
+ drawButton(ctx, ui, "back", 40, 106, 120, 40, "◀ BACK"); CARS.forEach((car, i) => {
+  const col = i % 4; const row = Math.floor(i / 4); const x = 40 + col * 196; const y = 162 + row * 122;
+  const owned = profile.ownedCars.includes(car.id); const selected = profile.carId === car.id;
+  ctx.fillStyle = selected ? "rgba(20,90,160,0.75)" : "rgba(8,16,32,0.72)"; roundRect(ctx, x, y, 186, 112, 10);
+  ctx.fill(); ctx.strokeStyle = selected ? "#38e1ff" : "rgba(140,190,255,0.3)"; ctx.lineWidth = selected ? 2.5 : 1.2;
+  ctx.stroke(); addButton(ui, "garage-car:" + car.id, x, y, 186, 112);
+  drawCarSprite(ctx, x + 93, y + 62, 120, car, {}); ctx.textAlign = "center"; T(ctx, car.name, x + 93, y + 84, 700, 14, "#ffffff");
   T(ctx, owned ? (selected ? "SELECTED" : "OWNED") : car.price.toLocaleString("en-US") + " CR", x + 93, y + 102, 600, 11.5, owned ? "#7dff8a" : "#ffb340");
-  ctx.textAlign = "left";
- });
-
- drawPanel(ctx, 850, 162, 390, 366);
- T(ctx, "PARTS · 24", 874, 196, 800, 22, "#ffffff");
- UPGRADE_TRACKS.forEach((track, i) => {
-  const y = 216 + i * 50;
-  const level = profile.upgrades[track.id] || 0;
-  T(ctx, track.name + " · " + track.stat, 874, y, 700, 15, "#dbe9fa");
-  for (let p = 0; p < 4; p++) {
-   ctx.fillStyle = p < level ? "#38b6ff" : "rgba(255,255,255,0.18)";
-   roundRect(ctx, 874 + p * 26, y + 8, 20, 10, 4);
-   ctx.fill();
-  }
-  if (level < 4) {
-   drawButton(ctx, ui, "buy:" + track.id, 1096, y - 14, 120, 34, track.levels[level].cost.toLocaleString("en-US") + " CR");
-  } else {
-   T(ctx, "MAX", 1128, y + 6, 800, 14, "#7dff8a");
-  }
- });
- if (ui.garageMessage) T(ctx, ui.garageMessage, 874, 512, 700, 15, "#ffd23f");
-
- const car = CARS.find((c) => c.id === profile.carId) || CARS[0];
- const stats = applyUpgrades(car, profile.upgrades);
- drawPanel(ctx, 40, 536, 800, 168);
- drawCarSprite(ctx, 220, 664, 280, car, {});
- T(ctx, car.name + " · " + car.cls + " · " + tierById(car.tier).name, 400, 580, 800, 28, "#ffffff");
- F(ctx, 500, 14);
- ctx.fillStyle = "#cfe2f7";
- wrapText(ctx, car.blurb, 400, 604, 400, 17);
- drawStatBar(ctx, "TOP", (stats.top - 0.85) / 0.4, 400, 634, 320, "");
+  ctx.textAlign = "left"; }); drawPanel(ctx, 850, 162, 390, 366); T(ctx, "PARTS · 24", 874, 196, 800, 22, "#ffffff");
+ UPGRADE_TRACKS.forEach((track, i) => { const y = 216 + i * 50; const level = profile.upgrades[track.id] || 0;
+  T(ctx, track.name + " · " + track.stat, 874, y, 700, 15, "#dbe9fa"); for (let p = 0; p < 4; p++) {
+   ctx.fillStyle = p < level ? "#38b6ff" : "rgba(255,255,255,0.18)"; roundRect(ctx, 874 + p * 26, y + 8, 20, 10, 4); ctx.fill(); }
+  if (level < 4) { drawButton(ctx, ui, "buy:" + track.id, 1096, y - 14, 120, 34, track.levels[level].cost.toLocaleString("en-US") + " CR");
+  } else { T(ctx, "MAX", 1128, y + 6, 800, 14, "#7dff8a"); }
+ }); if (ui.garageMessage) T(ctx, ui.garageMessage, 874, 512, 700, 15, "#ffd23f");
+ const car = CARS.find((c) => c.id === profile.carId) || CARS[0]; const stats = applyUpgrades(car, profile.upgrades);
+ drawPanel(ctx, 40, 536, 800, 168); drawCarSprite(ctx, 220, 664, 280, car, {});
+ T(ctx, car.name + " · " + car.cls + " · " + tierById(car.tier).name, 400, 580, 800, 28, "#ffffff"); F(ctx, 500, 14);
+ ctx.fillStyle = "#cfe2f7"; wrapText(ctx, car.blurb, 400, 604, 400, 17); drawStatBar(ctx, "TOP", (stats.top - 0.85) / 0.4, 400, 634, 320, "");
  drawStatBar(ctx, "GRIP", (stats.grip - 0.85) / 0.4, 400, 656, 320, "");
- drawStatBar(ctx, "NITRO", (stats.nitro - 0.85) / 0.45, 400, 678, 320, "");
-}
-
-function ordinal(n) {
- return n === 1 ? "1ST" : n === 2 ? "2ND" : n === 3 ? "3RD" : n + "TH";
-}
-
+ drawStatBar(ctx, "NITRO", (stats.nitro - 0.85) / 0.45, 400, 678, 320, ""); }
+function ordinal(n) { return n === 1 ? "1ST" : n === 2 ? "2ND" : n === 3 ? "3RD" : n + "TH"; }
 export function drawResults(ctx, ui) {
- const result = ui.result;
- const race = ui.race;
- drawBackdrop(ctx, ui, weatherById(result.weather), race.track.theme);
- ctx.textAlign = "center";
- const won = result.position === 1;
- const headline = result.mode === "tt"
+ const result = ui.result; const race = ui.race; drawBackdrop(ctx, ui, weatherById(result.weather), race.track.theme);
+ ctx.textAlign = "center"; const won = result.position === 1; const headline = result.mode === "tt"
   ? (result.medal ? result.medal + " MEDAL" : "TIME TRIAL")
-  : won ? "VICTORY — P1" : "P" + result.position + " FINISH";
- T(ctx, headline, VIEW_W / 2, 76, 800, 56, won ? "#ffd23f" : "#ffffff");
+  : won ? "VICTORY — P1" : "P" + result.position + " FINISH"; T(ctx, headline, VIEW_W / 2, 76, 800, 56, won ? "#ffd23f" : "#ffffff");
  const sub = race.track.name + " · " + weatherById(result.weather).name + " · " + formatTime(result.time) +
   (result.bestLap ? " · best lap " + formatTime(result.bestLap) : "");
- T(ctx, sub, VIEW_W / 2, 104, 600, 18, "#dbe9fa");
- if (result.photoFinish) {
+ T(ctx, sub, VIEW_W / 2, 104, 600, 18, "#dbe9fa"); if (result.photoFinish) {
   T(ctx, "PHOTO FINISH — " + formatDelta(result.marginSeconds).replace("+", "") + "s at the line!", VIEW_W / 2, 132, 800, 30, "#ff5470");
  } else if (result.marginSeconds !== null && result.mode === "gp") {
   T(ctx, won ? "Won by " + result.marginSeconds.toFixed(2) + "s" : "Gap to the car ahead: " + result.marginSeconds.toFixed(2) + "s", VIEW_W / 2, 140, 600, 16, "#bcd6f5");
  }
- ctx.textAlign = "left";
-
- const podium = result.standings.slice(0, 3);
- const podiumX = [VIEW_W / 2, VIEW_W / 2 - 190, VIEW_W / 2 + 190];
- const podiumH = [86, 58, 42];
- const order = [1, 0, 2];
- order.forEach((idx) => {
-  const row = podium[idx];
-  if (!row) return;
-  const x = podiumX[idx];
-  const baseY = 306;
+ ctx.textAlign = "left"; const podium = result.standings.slice(0, 3);
+ const podiumX = [VIEW_W / 2, VIEW_W / 2 - 190, VIEW_W / 2 + 190]; const podiumH = [86, 58, 42];
+ const order = [1, 0, 2]; order.forEach((idx) => { const row = podium[idx]; if (!row) return; const x = podiumX[idx]; const baseY = 306;
   R(ctx, x - 80, baseY - podiumH[idx], 160, podiumH[idx], idx === 0 ? "#c9a227" : idx === 1 ? "#9aa7b8" : "#a8734a");
-  ctx.textAlign = "center";
-  T(ctx, String(idx + 1), x, baseY - podiumH[idx] + 36, 800, 30, "#101827");
-  const carObj = race.cars.find((c) => c.name === row.name);
-  if (carObj) drawCarSprite(ctx, x, baseY - podiumH[idx] - 6, 138, carObj, {});
+  ctx.textAlign = "center"; T(ctx, String(idx + 1), x, baseY - podiumH[idx] + 36, 800, 30, "#101827");
+  const carObj = race.cars.find((c) => c.name === row.name); if (carObj) drawCarSprite(ctx, x, baseY - podiumH[idx] - 6, 138, carObj, {});
   T(ctx, row.isPlayer ? "YOU" : row.name.toUpperCase(), x, baseY + 24, 700, 16, row.isPlayer ? "#ffd23f" : "#ffffff");
-  ctx.textAlign = "left";
- });
-
- drawPanel(ctx, 60, 372, 420, 320);
- T(ctx, "STANDINGS", 84, 402, 800, 19, "#ffffff");
- F(ctx, 600, 14.5);
- result.standings.forEach((row, i) => {
-  const y = 428 + i * 16.5;
-  if (y > 682) return;
-  ctx.fillStyle = row.isPlayer ? "#ffd23f" : "#dbe9fa";
-  ctx.fillText(String(i + 1), 84, y);
-  ctx.fillText(row.isPlayer ? "YOU" : row.name, 118, y);
-  ctx.textAlign = "right";
+  ctx.textAlign = "left"; }); drawPanel(ctx, 60, 372, 420, 320); T(ctx, "STANDINGS", 84, 402, 800, 19, "#ffffff");
+ F(ctx, 600, 14.5); result.standings.forEach((row, i) => {
+  const y = 428 + i * 16.5; if (y > 682) return; ctx.fillStyle = row.isPlayer ? "#ffd23f" : "#dbe9fa";
+  ctx.fillText(String(i + 1), 84, y); ctx.fillText(row.isPlayer ? "YOU" : row.name, 118, y); ctx.textAlign = "right";
   ctx.fillText(row.eliminated ? "OUT" : i === 0 ? formatTime(row.time) : "+" + (row.time - result.standings[0].time).toFixed(1) + "s", 456, y);
-  ctx.textAlign = "left";
- });
-
- const s = result.stats;
- drawPanel(ctx, 510, 372, 350, 320);
- T(ctx, "RACE REPORT", 534, 402, 800, 19, "#ffffff");
- const rows = [
+  ctx.textAlign = "left"; }); const s = result.stats; drawPanel(ctx, 510, 372, 350, 320);
+ T(ctx, "RACE REPORT", 534, 402, 800, 19, "#ffffff"); const rows = [
   ["Launch", result.launchQuality ? result.launchQuality + (result.launchReaction !== null ? " (" + result.launchReaction.toFixed(2) + "s)" : "") : "—"],
   ["Tyre window", s.windowSeconds.toFixed(1) + "s"],
   ["Brake boosts", s.brakeBoosts + " (" + s.brakeBoostSeconds.toFixed(1) + "s)"],
@@ -306,85 +135,44 @@ export function drawResults(ctx, ui) {
   ["Top speed", s.topSpeedKmh + " km/h"],
   ["Overtakes", String(s.overtakes)],
   ["Slipstream", s.slipstreamSeconds.toFixed(1) + "s"],
-  ["Nitro uses", String(s.nitroUses)],
+  ["Tow passes", String(s.towPasses || 0) + " · pack peak " + (s.packPeak || 0)],
   ["Drift score", s.driftScore.toLocaleString("en-US")],
   ["Heat score", s.heatScore.toLocaleString("en-US")],
-  ["Near misses", String(s.nearMisses)],
+  ["Beam brake hits", String(s.beamBrakeHits || 0)],
   ["Clean corners", String(s.cleanCorners)],
   ["Contact", String(s.collisions)],
   ["Ghost", result.beatHouseGhost ? "House ghost beaten" : result.beatOwnGhost ? "Own ghost beaten" : "—"],
- ];
- F(ctx, 600, 14.5);
- rows.forEach(([label, value], i) => {
-  const y = 428 + i * 16.5;
-  ctx.fillStyle = "#8fa9c9";
-  ctx.fillText(label, 534, y);
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "right";
-  ctx.fillText(value, 836, y);
-  ctx.textAlign = "left";
- });
-
- drawPanel(ctx, 890, 372, 330, 320);
- T(ctx, "REWARDS", 914, 402, 800, 19, "#ffffff");
+ ]; F(ctx, 600, 14.5); rows.forEach(([label, value], i) => {
+  const y = 428 + i * 16.5; ctx.fillStyle = "#8fa9c9"; ctx.fillText(label, 534, y); ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "right"; ctx.fillText(value, 836, y); ctx.textAlign = "left"; });
+ drawPanel(ctx, 890, 372, 330, 320); T(ctx, "REWARDS", 914, 402, 800, 19, "#ffffff");
  T(ctx, "+" + ui.creditsEarned.toLocaleString("en-US") + " CREDITS", 914, 434, 800, 24, "#ffd23f");
  if (ui.cupInfo) T(ctx, ui.cupInfo, 914, 462, 600, 14.5, "#dbe9fa");
- T(ctx, "FEATS EARNED", 914, 492, 700, 15, "#ffffff");
- F(ctx, 600, 14);
- if (ui.newFeats.length === 0) {
-  ctx.fillStyle = "#8fa9c9";
-  ctx.fillText("None this race.", 914, 516);
- } else {
-  ui.newFeats.slice(0, 7).forEach((id, i) => {
-   const feat = FEATS.find((f) => f.id === id);
-   ctx.fillStyle = "#7dff8a";
-   ctx.fillText("★ " + (feat ? feat.name : id), 914, 516 + i * 20);
-  });
- }
+ T(ctx, "FEATS EARNED", 914, 492, 700, 15, "#ffffff"); F(ctx, 600, 14); if (ui.newFeats.length === 0) {
+  ctx.fillStyle = "#8fa9c9"; ctx.fillText("None this race.", 914, 516); } else { ui.newFeats.slice(0, 7).forEach((id, i) => {
+   const feat = FEATS.find((f) => f.id === id); ctx.fillStyle = "#7dff8a"; ctx.fillText("★ " + (feat ? feat.name : id), 914, 516 + i * 20); }); }
  T(ctx, "Balance: " + ui.profile.credits.toLocaleString("en-US") + " CR · Feats " + ui.profile.feats.length + "/" + FEATS.length, 914, 664, 600, 13.5, "#bcd6f5");
-
- if (ui.cupNext) {
-  drawButton(ctx, ui, "cup-next", VIEW_W / 2 - 260, 344, 240, 44, "NEXT CUP RACE", { primary: true });
-  drawButton(ctx, ui, "menu", VIEW_W / 2 + 20, 344, 240, 44, "MENU");
- } else {
+ if (ui.cupNext) { drawButton(ctx, ui, "cup-next", VIEW_W / 2 - 260, 344, 240, 44, "NEXT CUP RACE", { primary: true });
+  drawButton(ctx, ui, "menu", VIEW_W / 2 + 20, 344, 240, 44, "MENU"); } else {
   drawButton(ctx, ui, "again", VIEW_W / 2 - 260, 344, 240, 44, "RACE AGAIN", { primary: true });
-  drawButton(ctx, ui, "menu", VIEW_W / 2 + 20, 344, 240, 44, "MENU");
- }
+  drawButton(ctx, ui, "menu", VIEW_W / 2 + 20, 344, 240, 44, "MENU"); }
 }
-
-export function drawPause(ctx, ui) {
- R(ctx, 0, 0, VIEW_W, VIEW_H, "rgba(6,12,26,0.7)");
- drawPanel(ctx, VIEW_W / 2 - 210, 220, 420, 280);
- ctx.textAlign = "center";
- T(ctx, "PAUSED", VIEW_W / 2, 290, 800, 40, "#ffffff");
- ctx.textAlign = "left";
+export function drawPause(ctx, ui) { R(ctx, 0, 0, VIEW_W, VIEW_H, "rgba(6,12,26,0.7)"); drawPanel(ctx, VIEW_W / 2 - 210, 220, 420, 280);
+ ctx.textAlign = "center"; T(ctx, "PAUSED", VIEW_W / 2, 290, 800, 40, "#ffffff"); ctx.textAlign = "left";
  drawButton(ctx, ui, "resume", VIEW_W / 2 - 140, 320, 280, 48, "RESUME", { primary: true });
  drawButton(ctx, ui, "restart", VIEW_W / 2 - 140, 380, 280, 48, "RESTART RACE");
- drawButton(ctx, ui, "quit", VIEW_W / 2 - 140, 440, 280, 48, "QUIT TO MENU");
-}
-
-export function drawHelp(ctx, ui) {
- drawBackdrop(ctx, ui, weatherById("day"), "coast");
- drawPanel(ctx, 140, 60, 1000, 600);
- T(ctx, "HOW TO RACE", 180, 118, 800, 38, "#ffffff");
- const lines = [
+ drawButton(ctx, ui, "quit", VIEW_W / 2 - 140, 440, 280, 48, "QUIT TO MENU"); }
+export function drawHelp(ctx, ui) { drawBackdrop(ctx, ui, weatherById("day"), "coast"); drawPanel(ctx, 140, 60, 1000, 600);
+ T(ctx, "HOW TO RACE", 180, 118, 800, 38, "#ffffff"); const lines = [
   ["Drive", "Arrows/WASD. Space/Z nitro, Shift/X drift, C burns a x3+ APEX CHAIN."],
-  ["Start lights", "Throttle within 0.22s for PERFECT; early is a jump start."],
-  ["Tyre window", "In the white TYRE band you grip 5% harder. Cooling widens it."],
-  ["Brake boost", "Bank BRAKE heat, spend it on throttle."],
-  ["APEX CHAIN", "Stack apexes for multiplier; GOLDEN APEX pays double; C burns x3+ for a burst."],
-  ["Ghost rival", "Your best lap replays beside you from lap two."],
-  ["Slipstream", "Tow rivals for nitro, then pass."],
-  ["Braking line", "Amber line = braking zone. Brake on it, clip the apex: BRAKE LINE HIT. Boards 3-2-1 count down."],
-  ["Modes", "GP · TT · Drift · Knockout · Heat Run + 4 cups."],
-  ["Garage", "Buy cars and 24 parts. Progress saves locally."],
- ];
- let y = 156;
- for (const [title, body] of lines) {
-  T(ctx, title, 180, y, 800, 17, "#38e1ff");
-  F(ctx, 500, 15);
-  ctx.fillStyle = "#e6f0fc";
-  y = wrapText(ctx, body, 180, y + 22, 920, 19) + 16;
- }
- drawButton(ctx, ui, "back", 180, 600, 160, 44, "◀ BACK", { primary: true });
-}
+  ["Start lights", "5 lights: throttle within 0.22s for PERFECT; early is a jump start."],
+  ["Tyre window", "White TYRE band grips 5% harder. Cooling widens it. Bank BRAKE heat, spend on throttle."],
+  ["APEX CHAIN", "Stack apexes; GOLDEN pays double; C burns x3+ for a burst. Your best lap ghosts you from lap two."],
+  ["Braking line", "Amber line = braking zone, boards 3-2-1. Brake on it, clip the apex: BRAKE LINE HIT."],
+  ["Headlights", "Dusk, night and fog run beams: the line charges 35% faster, apex tolerance widens."],
+  ["Tow chain", "Hold a slipstream, then pass: TOW PASS refills nitro and holds your chain."],
+  ["Sand sectors", "Desert Mirage sand cuts corner grip, traps wide cars, pays 40% more drift. Rally/buggy shrug it off."],
+  ["Modes", "GP · TT · Drift · Knockout · Heat Run + 4 cups. Garage: 12 cars, 24 parts, saved locally."],
+ ]; let y = 156; for (const [title, body] of lines) { T(ctx, title, 180, y, 800, 17, "#38e1ff"); F(ctx, 500, 15); ctx.fillStyle = "#e6f0fc";
+  y = wrapText(ctx, body, 180, y + 22, 920, 19) + 16; }
+ drawButton(ctx, ui, "back", 180, 600, 160, 44, "◀ BACK", { primary: true }); }
