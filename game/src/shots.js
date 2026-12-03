@@ -1,6 +1,7 @@
-// Staged screenshot scenes. Each one drives the real simulation with
-// the bot pilot to an honest moment — mid-pack with the ghost alongside,
-// a chained night drift, a won podium — then freezes it for the camera.
+// Staged screenshot scenes. Each drives the real simulation with the
+// bot pilot to an honest moment — mid-pack with the ghost alongside and
+// the heat bars lit, a chained night drift, a photo-finish podium —
+// then freezes it for the camera.
 
 import { createRace, stepRace } from "./race.js";
 import { botInput, generateHouseGhost } from "./bot.js";
@@ -9,10 +10,11 @@ import { createView } from "./render.js";
 import { freshProfile, evaluateFeats, CREDITS_TABLE } from "./progression.js";
 
 export const BOT_BESTS = {
-  gp: "BOT BEST P2 · 1:15.0 · AZURE COAST",
-  tt: "BOT BEST 0:24.40 GOLD · AZURE COAST",
-  drift: "BOT BEST 45,141 PTS · NEON DISTRICT",
-  knockout: "BOT BEST P2 · SURVIVED TO THE FINAL TWO",
+  gp: "BOT BEST P1 · PHOTO FINISH 0.28s · AZURE COAST",
+  tt: "BOT BEST 0:22.42 GOLD · AZURE COAST",
+  drift: "BOT BEST 44,227 PTS · NEON DISTRICT",
+  knockout: "BOT BEST P1 · LAST CAR STANDING",
+  heat: "BOT BEST 9,263 PTS · VOLCANO RIDGE",
 };
 
 function baseUi(profile) {
@@ -22,7 +24,7 @@ function baseUi(profile) {
     cupMode: false, cupIdx: 0, profile, bests: BOT_BESTS,
     banner: null, popups: [], result: null, race: null,
     newFeats: [], creditsEarned: 0, cupInfo: null, cupNext: false,
-    garageMessage: "",
+    garageMessage: "", steer: 0,
   };
 }
 
@@ -40,27 +42,28 @@ function coverCandidateScore(race) {
   if (lapIndex < 1 || !race.ghost.active) return -1;
   const dz = race.ghost.dz;
   const dx = Math.abs(race.ghost.x - player.x);
-  // The ghost reads on camera when its projected centre sits beside the
-  // player's car: near the camera a small lateral gap is already a huge
-  // screen offset, so judge visibility in pixels, not road units.
   const ghostOffset = (0.84 / (882 + dz)) * dx * 2100 * 640;
-  const ghostVisible = dz > -300 && dz < 4200 && ghostOffset > 140 && ghostOffset < 580;
+  // The ghost must sit beside the player at readable size, unoccluded.
+  const ghostVisible = dz > 500 && dz < 2600 && ghostOffset > 150 && ghostOffset < 560;
+  const occluded = race.cars.some((car) => !car.isPlayer &&
+    Math.abs((car.progress - player.progress) - dz) < 350 && Math.abs(car.x - race.ghost.x) < 0.42);
+  if (!ghostVisible || occluded) return -1;
   const rivalsFar = race.cars.filter((car) => !car.isPlayer && car.progress - player.progress >= 900 && car.progress - player.progress < 7000).length;
   const rivalsNear = race.cars.filter((car) => !car.isPlayer && car.progress - player.progress > 0 && car.progress - player.progress < 900).length;
-  let score = 0;
-  if (ghostVisible) score += 3;
-  if (ghostVisible && ghostOffset > 220 && ghostOffset < 480) score += 1;
+  let score = 4;
+  if (ghostOffset > 220 && ghostOffset < 480) score += 1;
   score += Math.min(rivalsFar + rivalsNear * 0.5, 3);
-  if (player.position >= 2 && player.position <= 5) score += 2;
+  if (player.position >= 2 && player.position <= 6) score += 2;
   if (player.speed > 8200) score += 1;
+  if (player.tyre >= 55 && player.tyre <= 85) score += 1;
+  if (player.brakeBoosting || player.slipstream) score += 1;
+  if (lapIndex >= 2) score += 1;
   return score;
 }
 
 function stageCover(seed) {
-  // Search a few deterministic races for the best frame (ghost beside
-  // the player, pack in view, podium fight), then replay to it.
   let best = { score: -1, step: -1, seed };
-  for (const candidateSeed of [seed, 123, 42, 2026]) {
+  for (const candidateSeed of [seed, 123, 42, 2026, 777, 99, 555, 31337]) {
     const probe = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: candidateSeed });
     for (let i = 0; i < 60 * 130 && probe.phase !== "finished"; i++) {
       stepBot(probe);
@@ -76,11 +79,12 @@ function stageCover(seed) {
   const fx = createEffects(seed);
   updateEffects(fx, 0.016, "day", 1280, 720);
   const ui = baseUi(freshProfile());
+  ui.steer = race._lastSteer || 0;
   const lapIndex = Math.floor(race.player.progress / race.trackLen);
   ui.banner = {
     text: lapIndex >= 2 ? "FINAL LAP" : "LAP 2",
-    sub: "Chasing your ghost — delta live",
-    t: 0.15, dur: 2.4, color: "#ffffff",
+    sub: "Chasing your ghost — tyres in the window",
+    t: 0.45, dur: 2.4, color: "#ffffff",
   };
   return { screen: "race", race, ui, fx, view: createView(seed) };
 }
@@ -88,18 +92,18 @@ function stageCover(seed) {
 function stageTitle(seed) {
   const profile = freshProfile();
   profile.credits = 12400;
-  profile.ownedCars = ["kestrel", "pico", "mammoth", "serpent"];
+  profile.ownedCars = ["kestrel", "pico", "mammoth", "serpent", "volt"];
   profile.carId = "serpent";
-  profile.upgrades = { engine: 2, tires: 3, nitro: 2, aero: 1, brakes: 2 };
+  profile.upgrades = { engine: 2, tires: 3, nitro: 2, aero: 1, brakes: 2, cooling: 2 };
   profile.feats = [
     "first-start", "first-finish", "podium", "comeback", "overtaker", "slipstream-5",
     "nitro-10", "top-speed", "drift-5k", "gold-medal", "ghost-beater", "ghost-self",
-    "fog-finish", "garage-10",
+    "fog-finish", "garage-12", "perfect-launch", "apex-8",
   ];
   profile.races = 23;
   profile.wins = 3;
   const ui = baseUi(profile);
-  ui.carIdx = 4; // Serpent Proto
+  ui.carIdx = 4;
   ui.trackIdx = 0;
   ui.weatherId = "day";
   ui.cupMode = true;
@@ -108,7 +112,7 @@ function stageTitle(seed) {
 }
 
 function stageDrift(seed) {
-  const race = createRace({ trackId: "neon-district", weatherId: "night", mode: "drift", carId: "mammoth", seed });
+  const race = createRace({ trackId: "neon-district", weatherId: "night", mode: "drift", carId: "sable", seed });
   for (let i = 0; i < 60 * 120 && race.phase !== "finished"; i++) {
     stepBot(race);
     if (race.drift.chain >= 4 && race.player.drifting && race.stats.driftScore > 9000) break;
@@ -120,7 +124,8 @@ function stageDrift(seed) {
     updateEffects(fx, 0.016, "night", 1280, 720);
   }
   const ui = baseUi(freshProfile());
-  ui.popups = [{ text: "DRIFT CHAIN ×" + race.drift.chain, color: "#ffd23f", t: 0.2 }];
+  ui.steer = race._lastSteer || 0;
+  ui.popups = [{ text: "DRIFT CHAIN x" + race.drift.chain, color: "#ffd23f", t: 0.2 }];
   return { screen: "race", race, ui, fx, view: createView(seed) };
 }
 
@@ -132,26 +137,34 @@ function runToFinish(options) {
 }
 
 function stageFinish(seed) {
-  // A lightly tuned starter car keeps the win close and the field tight:
-  // the podium should read as earned, not bought.
-  const lightUpgrades = { engine: 2, tires: 2, nitro: 1, aero: 1, brakes: 1 };
+  // Prefer an honest photo-finish win: search deterministic races for a
+  // P1 with a sub-half-second margin, else take the closest win.
+  const lightUpgrades = { engine: 2, tires: 2, nitro: 1, aero: 1, brakes: 1, cooling: 1 };
   const attempts = [
+    { carId: "kestrel", upgrades: {}, seed: 42 },
     { carId: "kestrel", upgrades: lightUpgrades, seed },
     { carId: "kestrel", upgrades: lightUpgrades, seed: 7 },
     { carId: "serpent", upgrades: lightUpgrades, seed: 42 },
     { carId: "halcyon", upgrades: {}, seed: 123 },
-    { carId: "kestrel", upgrades: { engine: 3, tires: 3, nitro: 2, aero: 2, brakes: 2 }, seed: 2026 },
+    { carId: "kestrel", upgrades: { engine: 3, tires: 3, nitro: 2, aero: 2, brakes: 2, cooling: 2 }, seed: 2026 },
+    { carId: "volt", upgrades: lightUpgrades, seed: 99 },
+    { carId: "kestrel", upgrades: {}, seed: 777 },
   ];
   let race = null;
+  let fallback = null;
   for (const attempt of attempts) {
-    race = runToFinish({ trackId: "azure-coast", weatherId: "day", mode: "gp", ...attempt });
-    if (race.result.position === 1) break;
+    const candidate = runToFinish({ trackId: "azure-coast", weatherId: "day", mode: "gp", ...attempt });
+    if (candidate.result.position === 1) {
+      if (!fallback) fallback = candidate;
+      if (candidate.result.photoFinish) { race = candidate; break; }
+    }
   }
+  race = race || fallback || runToFinish({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "halcyon", upgrades: { engine: 4, tires: 4, nitro: 4, aero: 4, brakes: 4, cooling: 4 }, seed: 42 });
   const profile = freshProfile();
   profile.credits = 6400;
-  profile.ownedCars = ["kestrel", "pico", "mammoth", "serpent", "halcyon"];
+  profile.ownedCars = ["kestrel", "pico", "mammoth", "serpent", "halcyon", "volt"];
   profile.carId = race.player.carId;
-  profile.upgrades = { engine: 2, tires: 2, nitro: 1, aero: 1, brakes: 1 };
+  profile.upgrades = { engine: 2, tires: 2, nitro: 1, aero: 1, brakes: 1, cooling: 1 };
   profile.feats = ["first-start", "first-finish", "podium", "overtaker", "slipstream-5", "nitro-10", "drift-5k", "gold-medal", "ghost-beater", "fog-finish"];
   profile.races = 18;
   profile.wins = 2;

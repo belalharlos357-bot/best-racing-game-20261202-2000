@@ -2,12 +2,7 @@
 // and clicks are edge-triggered events the main loop drains each frame.
 
 export function createInput(canvas) {
-  const input = {
-    keys: {},
-    pressed: [],
-    mouseX: 0, mouseY: 0, mouseDown: false, clicks: [],
-    mouseSteerActive: false,
-  };
+  const input = { keys: {}, pressed: [], mouseX: 0, mouseY: 0, mouseDown: false, clicks: [], mouseSteerActive: false };
   const press = (code) => { input.pressed.push(code); };
   window.addEventListener("keydown", (event) => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) event.preventDefault();
@@ -36,10 +31,7 @@ export function createInput(canvas) {
     input.mouseSteerActive = true;
     input.clicks.push({ x: point.x, y: point.y });
   });
-  window.addEventListener("mouseup", () => {
-    input.mouseDown = false;
-    input.mouseSteerActive = false;
-  });
+  window.addEventListener("mouseup", () => { input.mouseDown = false; input.mouseSteerActive = false; });
   canvas.addEventListener("touchstart", (event) => {
     const touch = event.touches[0];
     if (touch) {
@@ -62,8 +54,7 @@ export function drainClicks(input) {
   return out;
 }
 
-// The driving input for one simulation step. Holding the mouse button
-// steers toward the pointer; the keyboard always works.
+// The driving input for one simulation step.
 export function driveInput(input, canvasWidth) {
   const keys = input.keys;
   let steer = 0;
