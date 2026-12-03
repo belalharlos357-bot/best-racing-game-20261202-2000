@@ -21,27 +21,26 @@ see the table. No v5 system was removed: APEX CHAIN burns/golden, braking line,
 | Metric | v6 (this build) | v5 (live) | Gate |
 |---|---|---|---|
 | Bot assertions | 113/113 | 103/103 | ≥103 ✓ |
-| GP seed 42 | P1 67.52 s | P1 67.78 s | ≤67.8 ✓ |
-| GP margin seed 42 | 1.32 s | 1.26 s | ≥1.26 ✓ |
-| GP 5 seeds | P1 ×5 (margins 0.88–1.32 s) | P1 ×5 | all P1 ✓ |
-| Best lap (GP) | 21.67 | 21.60 | not gated; traffic-dependent |
+| GP seed 42 | P1 67.28 s | P1 67.78 s | ≤67.8 ✓ |
+| GP margin seed 42 | 1.49 s | 1.26 s | ≥1.26 ✓ |
+| GP 5 seeds | P1 ×5 (margins 1.21–1.49 s) | P1 ×5 | all P1 ✓ |
+| Best lap (GP) | 21.57 | 21.60 | not gated; traffic-dependent |
 | Chain peak / burns / golden | ×7 / 8 / 3 | ×7 / 7 / 3 | peak ≥×7 ✓ |
 | Brake-line hits (GP / Heat) | 12 / 19 | 11 / 19 | — |
-| Tow passes / pack peak (GP) | 10 / 15 | — | new |
+| Tow passes / pack peak (GP) | 12 / 15 | — | new |
 | TT Azure best | 21.58 | 21.58 | ≤21.58 ✓ |
 | TT gold | 12/12 | 12/12 | 12/12 ✓ |
 | Drift | 47,141 | 47,141 | ≥47,141 ✓ |
 | Heat | 17,916 | 17,916 | ≥17,916 ✓ |
-| Determinism hash | e9718d46 | a46bb4b6 | — |
-| Dossier text | 163,643 / 163,840 B | 163,304 / 163,840 B | ≤cap, untruncated ✓ |
+| Determinism hash | c86bbf24 | a46bb4b6 | — |
+| Dossier text | 160,318 / 163,840 B | 163,304 / 163,840 B | ≤cap, untruncated ✓ |
 
 Drift and Heat are bit-identical to v5 by design: every new physics touch is
 guarded out of the Neon drift run (tarmac, solo) and the Volcano Heat run
 (day, solo). TT Azure is identical because Azure is a day tarmac track with no
-rivals to tow. The GP gains come from the tow chain in traffic (lap 1:
-23.40 vs 23.70); the GP best lap is 0.07 s off v5's because tow-charge burns
-land on different straights — disclosed, not gated, and TT (the clean-air
-measure) is unchanged.
+rivals to tow. The GP gains come from the tow chain in traffic; the GP best
+lap (21.57) edges v5's 21.60 as tow-charge burns land on the straights, and
+TT (the clean-air measure) is unchanged.
 
 ## Design — three levers from the R2 neighbours
 
@@ -52,12 +51,12 @@ v5 had a flat slipstream (+620 accel, meter drip). v6 makes the tow a system:
 - `race.js`: holding a slipstream builds `towT`; the player's tow accel scales
   with it (620 × (1 + min(0.35, towT·0.18))). At 0.35 s the tow arms
   (`towArmT` 1.2 s window). Passing while armed is a TOW PASS: +14 meter,
-  0.8 s tow boost (×1.18 accel), chain timer held at ≥6 s, and +1 tow charge
+  1.0 s tow boost (×1.22 accel), chain timer held at ≥6 s, and +1 tow charge
   (max 3) that fattens the next chain burn (`burnPower += charge`,
   `burnT += 0.1·charge`). The passed rival is robbed: −55 meter and its own
   tow blocked 3.5 s (`towBlockT`) — TOWFIRE's "steal slipstream" made real.
   `stats.towPasses` and `stats.packPeak` (rivals within 2600 units) track it;
-  GP seed 42: 10 tow passes, pack peak 15.
+  GP seed 42: 12 tow passes, pack peak 15.
 - `render.js`: cyan tow streaks stream off the player while slipstreaming;
   HUD reads `SLIPSTREAM · TOW n.ns`.
 - Feat `tow-pass-3` (Tow Chain) replaces `garage-12`; results report gains
