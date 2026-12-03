@@ -12,172 +12,110 @@ import { generateHouseGhost } from "./bot.js";
 import { stageShot, BOT_BESTS } from "./shots.js";
 import { formatTime } from "./random.js";
 
-const SAVE_KEY = "apex-ghost-gp-v5";
-
-function loadProfile() {
- const base = freshProfile();
- base.bestLap = {};
- try {
-  const raw = localStorage.getItem(SAVE_KEY);
-  if (raw) {
-   const saved = JSON.parse(raw);
+const SAVE_KEY = "apex-chain-gp-v9";
+const mx = Math.max, fl = Math.floor, ab = Math.abs;
+function loadProfile() { const base = freshProfile(); base.bestLap = {};
+ try { const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) { const saved = JSON.parse(raw);
    const merged = { ...base, ...saved, upgrades: { ...base.upgrades, ...(saved.upgrades || {}) }, bests: { ...base.bests, ...(saved.bests || {}) } };
    if (!merged.bestLap) merged.bestLap = {};
-   return merged;
-  }
- } catch (err) { /* fresh start */ }
- return base;
-}
-
-function saveProfile(profile) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (err) { /* ignore */ } }
-
-function bestsDisplay(profile) {
- const b = profile.bests, timeBest = (v, label) => v != null ? "YOUR BEST " + formatTime(v) + " · " + label : null;
+   return merged; } } catch (err) {}
+ return base; }
+function saveProfile(profile) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (err) {} }
+function bestsDisplay(profile) { const b = profile.bests, timeBest = (v, label) => v != null ? "YOUR BEST " + formatTime(v) + " · " + label : null;
  const ptsBest = (v, label) => v > 0 ? "YOUR BEST " + v.toLocaleString("en-US") + " PTS · " + label : null;
- return {
-  gp: timeBest(b.gp, "GRAND PRIX") || BOT_BESTS.gp, tt: timeBest(b.tt, "TIME TRIAL") || BOT_BESTS.tt,
+ return { gp: timeBest(b.gp, "GRAND PRIX") || BOT_BESTS.gp, tt: timeBest(b.tt, "TIME TRIAL") || BOT_BESTS.tt,
   drift: ptsBest(b.drift, "DRIFT ATTACK") || BOT_BESTS.drift, knockout: timeBest(b.knockout, "KNOCKOUT") || BOT_BESTS.knockout,
-  heat: ptsBest(b.heat, "HEAT RUN") || BOT_BESTS.heat,
- };
-}
+  heat: ptsBest(b.heat, "HEAT RUN") || BOT_BESTS.heat }; }
 
-function boot() {
- const canvas = document.getElementById("game");
- canvas.width = VIEW_W; canvas.height = VIEW_H;
+function boot() { const canvas = document.getElementById("game"); canvas.width = VIEW_W; canvas.height = VIEW_H;
  const ctx = canvas.getContext("2d"), status = document.getElementById("status");
  const input = createInput(canvas), audio = createAudio(), profile = loadProfile();
- const ui = {
-  screen: "title", profile, bests: bestsDisplay(profile),
-  modeId: "gp", trackIdx: 0, carIdx: Math.max(0, CARS.findIndex((c) => c.id === profile.carId)), reversed: false,
-  weatherId: TRACKS[0].weather, cupMode: false, cupIdx: 0, cup: null,
-  buttons: [], mouseX: -99, mouseY: -99, time: 0,
-  race: null, result: null, newFeats: [], creditsEarned: 0,
-  cupInfo: "", cupNext: false, garageMessage: "",
-  banner: null, popups: [], steer: 0, paused: false, finishT: 0,
- };
- const fx = createEffects(7);
- const view = createView(7);
-
+ const ui = { screen: "title", profile, bests: bestsDisplay(profile),
+  modeId: "gp", trackIdx: 0, carIdx: mx(0, CARS.findIndex((c) => c.id === profile.carId)), reversed: false,
+  weatherId: TRACKS[0].weather, cupMode: false, cupIdx: 0, cup: null, buttons: [], mouseX: -99, mouseY: -99, time: 0,
+  race: null, result: null, newFeats: [], creditsEarned: 0, cupInfo: "", cupNext: false, garageMessage: "",
+  banner: null, popups: [], steer: 0, paused: false, finishT: 0 };
+ const fx = createEffects(7), view = createView(7);
  const params = new URLSearchParams(location.search), shotName = params.get("shot");
  let scene = null;
- if (shotName) {
-  scene = stageShot(shotName, Number(params.get("seed")) || 7);
-  Object.assign(ui, scene.ui);
-  ui.screen = scene.screen; ui.race = scene.race;
-  Object.assign(fx, scene.fx); Object.assign(view, scene.view);
- }
-
+ if (shotName) { scene = stageShot(shotName, Number(params.get("seed")) || 7);
+  Object.assign(ui, scene.ui); ui.screen = scene.screen; ui.race = scene.race;
+  Object.assign(fx, scene.fx); Object.assign(view, scene.view); }
  function setBanner(text, sub, color) { ui.banner = { text, sub: sub || "", color: color || "#ffffff", t: 0, dur: 2.4 }; }
  function addPopup(text, color) { ui.popups.push({ text, color: color || "#ffd23f", t: 0 }); if (ui.popups.length > 4) ui.popups.shift(); }
-
- function startRace(config) {
-  const seed = config.seed != null ? config.seed : (Date.now() % 1000000000) | 0;
+ function startRace(config) { const seed = config.seed != null ? config.seed : (Date.now() % 1000000000) | 0;
   const options = { trackId: config.trackId, weatherId: config.weatherId, mode: config.mode, carId: profile.carId, upgrades: profile.upgrades, seed, reversed: !!config.reversed };
   if (config.mode === "tt") options.houseGhost = generateHouseGhost(config.trackId, config.weatherId, profile.carId, profile.upgrades, seed, !!config.reversed);
   ui.race = createRace(options);
   ui.result = null; ui.newFeats = []; ui.creditsEarned = 0; ui.finishT = 0; ui.paused = false; ui.banner = null; ui.popups = [];
   ui.screen = "race";
-  setBanner(ui.race.layoutName.toUpperCase(), MODES.find((m) => m.id === config.mode).name + " · " + ui.race.weather.name + " · Gold corner moves each lap", "#ffd23f");
- }
-
- function startCup() {
-  const cup = CUPS[ui.cupIdx];
-  ui.cup = { cupId: cup.id, raceIdx: 0, points: { YOU: 0 } };
-  startCupRace();
- }
-
- function startCupRace() {
-  const cup = CUPS[ui.cupIdx];
-  const entry = cup.races[ui.cup.raceIdx];
+  setBanner(ui.race.layoutName.toUpperCase(), MODES.find((m) => m.id === config.mode).name + " · " + ui.race.weather.name + " · Sector duel vs your ghost", "#ffd23f"); }
+ function startCup() { const cup = CUPS[ui.cupIdx]; ui.cup = { cupId: cup.id, raceIdx: 0, points: { YOU: 0 } }; startCupRace(); }
+ function startCupRace() { const cup = CUPS[ui.cupIdx], entry = cup.races[ui.cup.raceIdx];
   ui.cupInfo = cup.name.toUpperCase() + " · RACE " + (ui.cup.raceIdx + 1) + "/" + cup.races.length + " · YOU " + (ui.cup.points.YOU || 0) + " PTS";
-  startRace({ trackId: entry.track, weatherId: entry.weather, mode: "gp" });
- }
-
- function finishRaceFlow() {
-  const race = ui.race, result = race.result; ui.result = result; profile.races += 1;
+  startRace({ trackId: entry.track, weatherId: entry.weather, mode: "gp" }); }
+ function finishRaceFlow() { const race = ui.race, result = race.result; ui.result = result; profile.races += 1;
   if (!profile.tracksRaced.includes(result.layoutId)) profile.tracksRaced.push(result.layoutId);
   if (!profile.weathersRaced.includes(result.weather)) profile.weathersRaced.push(result.weather);
   if (result.finished && result.position === 1) profile.wins += 1;
-  if (ui.cup) {
-   result.standings.forEach((row, i) => { ui.cup.points[row.name] = (ui.cup.points[row.name] || 0) + (POINTS_TABLE[i] || 0); });
+  if (ui.cup) { result.standings.forEach((row, i) => { ui.cup.points[row.name] = (ui.cup.points[row.name] || 0) + (POINTS_TABLE[i] || 0); });
    const cup = CUPS[ui.cupIdx], lastRace = ui.cup.raceIdx >= cup.races.length - 1;
    const table = Object.entries(ui.cup.points).sort((a, b) => b[1] - a[1]), cupPos = table.findIndex(([name]) => name === "YOU") + 1;
    if (lastRace) { result.cupPosition = cupPos; result.cupId = cup.id; ui.cupInfo = cup.name.toUpperCase() + " FINAL · YOU P" + cupPos + " · " + ui.cup.points.YOU + " PTS"; ui.cupNext = false; ui.cup = null; }
-   else { ui.cupInfo = cup.name.toUpperCase() + " · AFTER RACE " + (ui.cup.raceIdx + 1) + "/" + cup.races.length + " · YOU P" + cupPos + " · " + ui.cup.points.YOU + " PTS"; ui.cupNext = true; }
-  } else { ui.cupInfo = ""; ui.cupNext = false; }
+   else { ui.cupInfo = cup.name.toUpperCase() + " · AFTER RACE " + (ui.cup.raceIdx + 1) + "/" + cup.races.length + " · YOU P" + cupPos + " · " + ui.cup.points.YOU + " PTS"; ui.cupNext = true; } }
+  else { ui.cupInfo = ""; ui.cupNext = false; }
   const earnedIds = evaluateFeats(profile, result);
   ui.newFeats = earnedIds.map((id) => FEATS.find((f) => f.id === id)).filter(Boolean);
   const base = result.finished ? (CREDITS_TABLE[result.position - 1] || 35) : 25;
   ui.creditsEarned = base + ui.newFeats.length * 40; profile.credits += ui.creditsEarned;
-  if (result.finished) {
-   if (result.mode === "drift") profile.bests.drift = Math.max(profile.bests.drift || 0, result.stats.driftScore);
-   else if (result.mode === "heat") profile.bests.heat = Math.max(profile.bests.heat || 0, result.stats.heatScore);
-   else if (profile.bests[result.mode] == null || result.time < profile.bests[result.mode]) profile.bests[result.mode] = result.time;
-  }
+  if (result.finished) { if (result.mode === "drift") profile.bests.drift = mx(profile.bests.drift || 0, result.stats.driftScore);
+   else if (result.mode === "heat") profile.bests.heat = mx(profile.bests.heat || 0, result.stats.heatScore);
+   else if (profile.bests[result.mode] == null || result.time < profile.bests[result.mode]) profile.bests[result.mode] = result.time; }
   if (result.bestLap != null) { const prev = profile.bestLap[result.layoutId]; if (prev == null || result.bestLap < prev) profile.bestLap[result.layoutId] = result.bestLap; }
   ui.bests = bestsDisplay(profile); saveProfile(profile);
   if (result.position === 1) { emitConfetti(fx, VIEW_W); emitConfetti(fx, VIEW_W); }
-  ui.screen = "results";
- }
+  ui.screen = "results"; }
 
- function handleRaceEvents() {
-  const race = ui.race;
-  if (!race) return;
-  for (const ev of race.events) {
-   playEvent(audio, ev.type);
+ const POPUPS = { "perfect-launch": ["PERFECT LAUNCH!", "#7dff8a"], "chain-lost": ["CHAIN LOST", "#ff5470"],
+  "brake-boost": ["BRAKE BOOST!", "#ffb340"], "tow-pass": ["TOW PASS — STOLE THE TOW!", "#38e1ff"],
+  "ember-overheat": ["EMBER OVERHEATED!", "#ff5470"], nearmiss: ["NEAR MISS", "#dbe9fa"] };
+ function handleRaceEvents() { const race = ui.race; if (!race) return;
+  for (const ev of race.events) { playEvent(audio, ev.type); const pop = POPUPS[ev.type];
+   if (pop) { addPopup(pop[0], pop[1]); continue; }
    switch (ev.type) {
     case "go": setBanner("GO!", "", "#7dff8a"); break;
-    case "perfect-launch": addPopup("PERFECT LAUNCH!", "#7dff8a"); break;
     case "lap": addPopup("LAP " + ev.lap + " · " + formatTime(ev.lapTime), "#dbe9fa"); break;
-    case "final-lap": setBanner("FINAL LAP", "", "#ffd23f"); break;
-    case "gold-corner":
-     if (ev.lap > 1) setBanner("GOLD CORNER MOVED", "Lap " + ev.lap + " · Turn " + ev.turn + " · 2x ember in-chain", "#ffd23f");
-     else addPopup("GOLD CORNER · TURN " + ev.turn, "#ffd23f");
-     break;
+    case "final-lap": setBanner("FINAL LAP", "Sector duel to the chequered gantry", "#ffd23f"); break;
+    case "gold-corner": if (ev.lap > 1) setBanner("GOLD CORNER MOVED", "Lap " + ev.lap + " · Turn " + ev.turn + " · 2x ember in-chain", "#ffd23f");
+     else addPopup("GOLD CORNER · TURN " + ev.turn, "#ffd23f"); break;
     case "golden-apex": addPopup("GOLD CORNER x" + ev.chain + (ev.goldDouble ? " · 2x EMBER!" : "!"), "#ffd23f"); break;
+    case "sector": if (ev.delta !== null && ev.delta !== undefined) addPopup("SECTOR " + ev.sector + " " + (ev.delta <= 0 ? "-" : "+") + ab(ev.delta).toFixed(2) + "s" + (ev.purple ? (ev.delta <= 0 ? " · PURPLE" : " · PB") : ""), ev.delta <= 0 ? (ev.purple ? "#d28bff" : "#7dff8a") : "#ff8a5c"); break;
     case "chain-burn": addPopup("CHAIN BURN x" + ev.power + "!", "#ffb340"); break;
-    case "chain-lost": addPopup("CHAIN LOST", "#ff5470"); break;
-    case "brake-boost": addPopup("BRAKE BOOST!", "#ffb340"); break;
-    case "tow-pass": addPopup("TOW PASS — STOLE THE TOW!", "#38e1ff"); break;
     case "ember-burn": addPopup("EMBER BURN x" + ev.power + "!", "#ff9f43"); break;
-    case "ember-overheat": addPopup("EMBER OVERHEATED!", "#ff5470"); break;
-    case "nearmiss": addPopup("NEAR MISS", "#dbe9fa"); break;
     case "drift-bank": addPopup("DRIFT +" + ev.points.toLocaleString("en-US"), "#ffd23f"); break;
     case "eliminate": addPopup("ELIMINATED: " + ev.name.toUpperCase(), "#ff5470"); break;
     case "rival-finish": addPopup(ev.name.toUpperCase() + " FINISHED", "#8fa9c9"); break;
     case "finish": setBanner(ev.photoFinish ? "PHOTO FINISH!" : "FINISH!", "P" + ev.position, ev.position === 1 ? "#ffd23f" : "#ffffff"); break;
-    default: break;
-   }
-  }
-  race.events.length = 0;
- }
+    default: break; } }
+  race.events.length = 0; }
 
- function selectCarByIndex(idx) {
-  ui.carIdx = ((idx % CARS.length) + CARS.length) % CARS.length;
-  const car = CARS[ui.carIdx];
-  if (profile.ownedCars.includes(car.id)) { profile.carId = car.id; saveProfile(profile); }
- }
-
- function handleButton(id) {
-  initAudio(audio);
-  playEvent(audio, "click");
+ function selectCarByIndex(idx) { ui.carIdx = ((idx % CARS.length) + CARS.length) % CARS.length; const car = CARS[ui.carIdx];
+  if (profile.ownedCars.includes(car.id)) { profile.carId = car.id; saveProfile(profile); } }
+ function handleButton(id) { initAudio(audio); playEvent(audio, "click");
   if (id.startsWith("mode:")) { ui.modeId = id.slice(5); return; }
   if (id.startsWith("weather:")) { ui.weatherId = id.slice(8); return; }
-  if (id.startsWith("garage-car:")) {
-   const car = carById(id.slice(11));
+  if (id.startsWith("garage-car:")) { const car = carById(id.slice(11));
    if (profile.ownedCars.includes(car.id)) { profile.carId = car.id; ui.carIdx = CARS.findIndex((c) => c.id === car.id); ui.garageMessage = car.name.toUpperCase() + " SELECTED"; playEvent(audio, "buy"); }
    else if (profile.credits >= car.price) { profile.credits -= car.price; profile.ownedCars.push(car.id); profile.carId = car.id; ui.carIdx = CARS.findIndex((c) => c.id === car.id); ui.garageMessage = car.name.toUpperCase() + " PURCHASED"; playEvent(audio, "buy"); }
    else { ui.garageMessage = "NOT ENOUGH CREDITS FOR " + car.name.toUpperCase(); playEvent(audio, "denied"); }
-   saveProfile(profile); return;
-  }
-  if (id.startsWith("buy:")) {
-   const part = UPGRADE_TRACKS.find((p) => p.id === id.slice(4)), lvl = profile.upgrades[part.id] || 0;
+   saveProfile(profile); return; }
+  if (id.startsWith("buy:")) { const part = UPGRADE_TRACKS.find((p) => p.id === id.slice(4)), lvl = profile.upgrades[part.id] || 0;
    if (lvl >= part.levels.length) { ui.garageMessage = part.name.toUpperCase() + " IS MAXED"; playEvent(audio, "denied"); return; }
    const cost = part.levels[lvl].cost;
    if (profile.credits >= cost) { profile.credits -= cost; profile.upgrades[part.id] = lvl + 1; ui.garageMessage = part.name.toUpperCase() + " UPGRADED TO Lv" + (lvl + 1); playEvent(audio, "buy"); }
    else { ui.garageMessage = "NOT ENOUGH CREDITS FOR " + part.name.toUpperCase(); playEvent(audio, "denied"); }
-   saveProfile(profile); return;
-  }
+   saveProfile(profile); return; }
   switch (id) {
    case "track-prev": ui.trackIdx = (ui.trackIdx + TRACKS.length - 1) % TRACKS.length; ui.weatherId = TRACKS[ui.trackIdx].weather; break;
    case "track-next": ui.trackIdx = (ui.trackIdx + 1) % TRACKS.length; ui.weatherId = TRACKS[ui.trackIdx].weather; break;
@@ -185,97 +123,53 @@ function boot() {
    case "car-prev": selectCarByIndex(ui.carIdx - 1); break;
    case "car-next": selectCarByIndex(ui.carIdx + 1); break;
    case "cup-toggle": ui.cupMode = !ui.cupMode; break;
-   case "start":
-    if (ui.cupMode) startCup();
-    else startRace({ trackId: TRACKS[ui.trackIdx].id, weatherId: ui.weatherId, mode: ui.modeId, reversed: ui.reversed });
-    break;
+   case "start": if (ui.cupMode) startCup();
+    else startRace({ trackId: TRACKS[ui.trackIdx].id, weatherId: ui.weatherId, mode: ui.modeId, reversed: ui.reversed }); break;
    case "garage": ui.screen = "garage"; ui.garageMessage = ""; break;
    case "help": ui.screen = "help"; break;
    case "back": ui.screen = "title"; break;
    case "resume": ui.paused = false; break;
-   case "restart":
-    if (ui.cup) startCupRace();
-    else startRace({ trackId: ui.race.track.id, weatherId: ui.race.weather.id, mode: ui.race.mode, reversed: ui.race.reversed });
-    break;
+   case "restart": if (ui.cup) startCupRace();
+    else startRace({ trackId: ui.race.track.id, weatherId: ui.race.weather.id, mode: ui.race.mode, reversed: ui.race.reversed }); break;
    case "quit": ui.screen = "title"; ui.race = null; ui.cup = null; break;
-   case "again":
-    if (ui.cupMode && !ui.cup) startCup();
+   case "again": if (ui.cupMode && !ui.cup) startCup();
     else if (ui.cup) startCupRace();
-    else startRace({ trackId: ui.result.trackId, weatherId: ui.result.weather, mode: ui.result.mode, reversed: ui.result.reversed });
-    break;
+    else startRace({ trackId: ui.result.trackId, weatherId: ui.result.weather, mode: ui.result.mode, reversed: ui.result.reversed }); break;
    case "menu": ui.screen = "title"; ui.race = null; ui.cup = null; break;
-   case "cup-next":
-    if (ui.cup) { ui.cup.raceIdx += 1; startCupRace(); }
-    break;
-   default: break;
-  }
- }
-
- function handleKeys() {
-  for (const code of drainPressed(input)) {
-   initAudio(audio);
+   case "cup-next": if (ui.cup) { ui.cup.raceIdx += 1; startCupRace(); } break;
+   default: break; } }
+ const TITLE_KEYS = { Enter: "start", ArrowLeft: "track-prev", ArrowRight: "track-next", KeyR: "dir-toggle", ArrowUp: "car-prev", ArrowDown: "car-next" };
+ function handleKeys() { for (const code of drainPressed(input)) { initAudio(audio);
    if (code === "KeyM") { audio.muted = !audio.muted; continue; }
-   if (ui.screen === "race") {
-    if (code === "Escape") ui.paused = !ui.paused;
-    continue;
-   }
+   if (ui.screen === "race") { if (code === "Escape") ui.paused = !ui.paused; continue; }
    if (code === "Escape") { ui.screen = "title"; continue; }
-   if (ui.screen === "title") {
-    if (code === "Enter") handleButton("start");
+   if (ui.screen === "title") { if (TITLE_KEYS[code]) handleButton(TITLE_KEYS[code]);
     else if (code === "KeyH") ui.screen = "help";
     else if (code === "KeyG") { ui.screen = "garage"; ui.garageMessage = ""; }
-    else if (code === "ArrowLeft") handleButton("track-prev");
-    else if (code === "ArrowRight") handleButton("track-next");
-    else if (code === "KeyR") handleButton("dir-toggle");
-    else if (code === "ArrowUp") handleButton("car-prev");
-    else if (code === "ArrowDown") handleButton("car-next");
-    else if (code.startsWith("Digit")) {
-     const n = Number(code.slice(5));
-     if (n >= 1 && n <= MODES.length) ui.modeId = MODES[n - 1].id;
-    }
-   } else if (ui.screen === "results" && code === "Enter") {
-    handleButton(ui.cupNext ? "cup-next" : "again");
-   }
-  }
- }
+    else if (code.startsWith("Digit")) { const n = Number(code.slice(5));
+     if (n >= 1 && n <= MODES.length) ui.modeId = MODES[n - 1].id; } }
+   else if (ui.screen === "results" && code === "Enter") handleButton(ui.cupNext ? "cup-next" : "again"); } }
+ function handleClicks() { for (const click of drainClicks(input)) { for (const btn of ui.buttons) {
+    if (click.x >= btn.x && click.x <= btn.x + btn.w && click.y >= btn.y && click.y <= btn.y + btn.h) { handleButton(btn.id); break; } } } }
 
- function handleClicks() {
-  for (const click of drainClicks(input)) {
-   for (const btn of ui.buttons) {
-    if (click.x >= btn.x && click.x <= btn.x + btn.w && click.y >= btn.y && click.y <= btn.y + btn.h) {
-     handleButton(btn.id);
-     break;
-    }
-   }
-  }
- }
-
- let last = performance.now();
- let acc = 0;
- let firstFrame = true;
-
- function frame(now) {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; ui.time += dt;
+ let last = performance.now(), acc = 0, firstFrame = true;
+ function frame(now) { requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; ui.time += dt;
   ui.mouseX = input.mouseX; ui.mouseY = input.mouseY; handleKeys(); handleClicks();
   if (ui.banner) { ui.banner.t += dt; if (ui.banner.t >= ui.banner.dur) ui.banner = null; }
   for (let i = ui.popups.length - 1; i >= 0; i--) { ui.popups[i].t += dt; if (ui.popups[i].t > 2.2) ui.popups.splice(i, 1); }
-  if (scene) {
-   ui.buttons = [];
+  if (scene) { ui.buttons = [];
    if (ui.screen === "results") { drawResults(ctx, ui); drawEffects(ctx, fx); }
    else if (ui.screen === "title") drawTitle(ctx, ui);
-   else renderRace(ctx, ui.race, fx, view, ui, 0.016);
+   else renderRace(ctx, ui.race, fx, view, ui, .016);
    updateEffects(fx, dt, ui.race ? ui.race.weather.id : ui.weatherId, VIEW_W, VIEW_H);
    if (status) status.textContent = "Screenshot scene: " + shotName;
    if (firstFrame) { firstFrame = false; window.__shotReady = true; }
-   return;
-  }
-  if (ui.screen === "race" && ui.race && !ui.paused) {
-   const drive = driveInput(input, VIEW_W); ui.steer = drive.steer; acc += dt; let steps = 0;
+   return; }
+  if (ui.screen === "race" && ui.race && !ui.paused) { const drive = driveInput(input, VIEW_W); ui.steer = drive.steer; acc += dt; let steps = 0;
    while (acc >= DT && steps < 6) { stepRace(ui.race, drive); acc -= DT; steps++; }
    if (steps === 6) acc = 0; handleRaceEvents();
-   if (ui.race.result) { ui.finishT += dt; if (ui.finishT > 1.1) finishRaceFlow(); }
-  }
+   if (ui.race.result) { ui.finishT += dt; if (ui.finishT > 1.1) finishRaceFlow(); } }
   updateEffects(fx, dt, ui.race ? ui.race.weather.id : ui.weatherId, VIEW_W, VIEW_H);
   if (ui.race) updateAudio(audio, ui.race, dt);
   ui.buttons = [];
@@ -284,23 +178,10 @@ function boot() {
   else if (ui.screen === "help") drawHelp(ctx, ui);
   else if (ui.screen === "results") { drawResults(ctx, ui); drawEffects(ctx, fx); }
   else if (ui.screen === "race" && ui.race) { renderRace(ctx, ui.race, fx, view, ui, dt); if (ui.paused) drawPause(ctx, ui); }
-
-  if (status) {
-   if (ui.screen === "race" && ui.race) {
-    const lap = Math.min(ui.race.laps, Math.floor(ui.race.player.progress / ui.race.trackLen) + 1);
-    status.textContent = "Lap " + lap + "/" + ui.race.laps + " · Position " + ui.race.player.position + "/" + ui.race.cars.length + " · " + formatTime(ui.race.time);
-   } else if (ui.screen === "results" && ui.result) {
-    status.textContent = "Finished P" + ui.result.position + " · " + formatTime(ui.result.time);
-   } else {
-    status.textContent = "APEX GHOST GP — pick a mode and press START RACE";
-   }
-  }
-  if (firstFrame) { firstFrame = false; window.__shotReady = true; }
- }
- requestAnimationFrame(frame);
-}
-
-if (typeof document !== "undefined") {
- if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
- else boot();
-}
+  if (status) { if (ui.screen === "race" && ui.race) { const lap = Math.min(ui.race.laps, fl(ui.race.player.progress / ui.race.trackLen) + 1);
+    status.textContent = "Lap " + lap + "/" + ui.race.laps + " · Position " + ui.race.player.position + "/" + ui.race.cars.length + " · " + formatTime(ui.race.time); }
+   else if (ui.screen === "results" && ui.result) status.textContent = "Finished P" + ui.result.position + " · " + formatTime(ui.result.time);
+   else status.textContent = "APEX CHAIN GP — beat your ghost sector by sector, pick a mode and press START RACE"; }
+  if (firstFrame) { firstFrame = false; window.__shotReady = true; } }
+ requestAnimationFrame(frame); }
+if (typeof document !== "undefined") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot(); }

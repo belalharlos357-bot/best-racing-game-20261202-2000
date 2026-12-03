@@ -1,12 +1,10 @@
 export const WEATHERS = [
- { id: "day", name: "Clear Day", grip: 1.0, drawSegments: 150, skyTop: "#3d7bd6", skyMid: "#7db3ec", skyLow: "#cfe7ff",
-  fog: "rgba(207,231,255,0)", sun: "#fff3b0", light: 1.0 }, { id: "dusk", name: "Ember Dusk", grip: 0.98, drawSegments: 140,
-  skyTop: "#3a2a63", skyMid: "#b04a6e", skyLow: "#ffb36b", fog: "rgba(255,160,90,0.10)", sun: "#ffd9a0", light: 0.92, beam: 1 },
- { id: "night", name: "Neon Night", grip: 0.97, drawSegments: 110, skyTop: "#050914", skyMid: "#0d1b3d", skyLow: "#1d3468",
-  fog: "rgba(10,18,44,0.16)", sun: "#dfe9ff", light: 0.72, beam: 1 }, { id: "rain", name: "Monsoon Rain", grip: 0.82, drawSegments: 105,
-  skyTop: "#2c3e55", skyMid: "#4d6580", skyLow: "#8fa9bd", fog: "rgba(140,165,185,0.20)", sun: "#cfe0ee", light: 0.82 },
- { id: "fog", name: "Harbor Fog", grip: 0.95, drawSegments: 62, skyTop: "#5d6b73", skyMid: "#93a3a8", skyLow: "#c9d4d2",
-  fog: "rgba(201,212,210,0.55)", sun: "#eef4f2", light: 0.85, beam: 1 }, { id: "snow", name: "Alpine Snow", grip: 0.72, drawSegments: 95,
-  skyTop: "#7d94b8", skyMid: "#b9cbe4", skyLow: "#eef4fb", fog: "rgba(238,244,251,0.28)", sun: "#ffffff", light: 0.95 },
-]; export function weatherById(id) { for (const w of WEATHERS) if (w.id === id) return w; return WEATHERS[0]; }
-export function gripCornerFactor(grip) { return Math.pow(grip, 0.7); }
+ ["day","Clear Day",1,150,"#3d7bd6","#7db3ec","#cfe7ff","rgba(207,231,255,0)","#fff3b0",1,0],
+ ["dusk","Ember Dusk",.98,140,"#3a2a63","#b04a6e","#ffb36b","rgba(255,160,90,.1)","#ffd9a0",.92,1],
+ ["night","Neon Night",.97,110,"#050914","#0d1b3d","#1d3468","rgba(10,18,44,.16)","#dfe9ff",.72,1],
+ ["rain","Monsoon Rain",.82,105,"#2c3e55","#4d6580","#8fa9bd","rgba(140,165,185,.2)","#cfe0ee",.82,0],
+ ["fog","Harbor Fog",.95,62,"#5d6b73","#93a3a8","#c9d4d2","rgba(201,212,210,.55)","#eef4f2",.85,1],
+ ["snow","Alpine Snow",.72,95,"#7d94b8","#b9cbe4","#eef4fb","rgba(238,244,251,.28)","#ffffff",.95,0],
+].map(([id,name,grip,drawSegments,skyTop,skyMid,skyLow,fog,sun,light,beam]) => ({ id, name, grip, drawSegments, skyTop, skyMid, skyLow, fog, sun, light, beam: beam || undefined }));
+export function weatherById(id) { for (const w of WEATHERS) if (w.id === id) return w; return WEATHERS[0]; }
+export function gripCornerFactor(grip) { return Math.pow(grip, .7); }

@@ -1,5 +1,4 @@
-export function createInput(canvas) {
- const input = { keys: {}, pressed: [], mouseX: 0, mouseY: 0, mouseDown: false, clicks: [], mouseSteerActive: false };
+export function createInput(canvas) { const input = { keys: {}, pressed: [], mouseX: 0, mouseY: 0, mouseDown: false, clicks: [], mouseSteerActive: false };
  const press = (code) => { input.pressed.push(code); }; window.addEventListener("keydown", (event) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) event.preventDefault();
   if (!input.keys[event.code]) press(event.code); input.keys[event.code] = true; });
@@ -17,8 +16,8 @@ export function createInput(canvas) {
 export function drainPressed(input) { const out = input.pressed; input.pressed = []; return out; }
 export function drainClicks(input) { const out = input.clicks; input.clicks = []; return out; }
 export function driveInput(input, canvasWidth) { const keys = input.keys; let steer = 0; if (keys.ArrowLeft || keys.KeyA) steer -= 1;
- if (keys.ArrowRight || keys.KeyD) steer += 1; if (steer === 0 && input.mouseSteerActive) {
-  steer = Math.max(-1, Math.min(1, (input.mouseX - canvasWidth / 2) / 230)); }
+ if (keys.ArrowRight || keys.KeyD) steer += 1; if (steer === 0 && input.mouseSteerActive)
+  steer = Math.max(-1, Math.min(1, (input.mouseX - canvasWidth / 2) / 230));
  return { steer, throttle: !!(keys.ArrowUp || keys.KeyW), brake: !!(keys.ArrowDown || keys.KeyS),
   drift: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyX), nitro: !!(keys.Space || keys.KeyZ),
-  burn: !!(keys.KeyC || keys.KeyB || keys.ControlLeft), ember: !!(keys.KeyV || keys.KeyF), }; }
+  burn: !!(keys.KeyC || keys.KeyB || keys.ControlLeft), ember: !!(keys.KeyV || keys.KeyF) }; }
