@@ -15,7 +15,7 @@ export function botInput(race, options = {}) {
  }
  let desiredX = racingLineX(curveNear); let passing = false; if (ahead && aheadDz < 130 && Math.abs(ahead.x - car.x) < 0.55) {
   desiredX = car.x; passing = true; } else if (ahead && aheadDz < 700 && Math.abs(ahead.x - car.x) < 0.95) {
-  const closing = car.speed - ahead.speed; if (aheadDz > 190 && car.towArmT <= 0 && (closing < 500 || car.towT > 0.08) && Math.abs(curveAhead) < 2.2) {
+  const closing = car.speed - ahead.speed; if (aheadDz > 190 && car.towArmT <= 0 && (closing < 900 || car.towT > 0.08) && Math.abs(curveAhead) < 2.2) {
    desiredX = ahead.x; } else { const rel = car.x - ahead.x; const side = Math.abs(rel) > 0.12 ? Math.sign(rel) : (ahead.x > 0 ? -1 : 1);
    desiredX = clamp(ahead.x + side * 0.64, -0.88, 0.88); passing = true; }
   if (!passing && aheadDz < 300) limit = Math.min(limit, ahead.speed * 1.03 + 200); }
@@ -39,10 +39,10 @@ export function botInput(race, options = {}) {
  const cornerExit = Math.abs(curveSoon) < 2.2 && car.speed < limit * 0.92;
  input.nitro = useNitro && (onStraight || cornerExit) && car.meter > 22 && car.speed > BASE_MAX_SPEED * 0.5 && !input.drift;
  const finalLap = Math.floor(car.progress / race.trackLen) >= race.laps - 1;
- input.burn = race.chain.count >= (options.burnAt ?? (finalLap ? 3 : 5)) && (onStraight || cornerExit) && car.speed > BASE_MAX_SPEED * 0.5 && !input.drift;
- input.ember = options.ember !== false && race.cars.length > 1 && car.ember >= 40 && car.emberT <= 0 && car.emberLock <= 0 && car.emberHeat + car.ember * 0.63 < 92 && (onStraight || cornerExit) && car.speed > BASE_MAX_SPEED * 0.5 && !input.drift && (car.slipstream || car.towArmT > 0 || aheadDz < 1100 || aheadDz > 3200 || finalLap || car.ember >= 85);
+ input.burn = race.chain.count >= (options.burnAt ?? (race.mode === "drift" ? (finalLap ? 3 : 5) : 5)) && (onStraight || cornerExit) && car.speed > BASE_MAX_SPEED * 0.5 && !input.drift;
+ input.ember = options.ember !== false && race.cars.length > 1 && car.ember >= (options.emberAt ?? 34) && car.emberT <= 0 && car.emberLock <= 0 && car.emberHeat + car.ember * 0.63 < 92 && (onStraight || cornerExit) && car.speed > BASE_MAX_SPEED * 0.5 && !input.drift && (car.slipstream || car.towArmT > 0 || aheadDz < 1100 || aheadDz > 3200 || finalLap || car.ember >= 85);
  return input; }
-export function generateHouseGhost(trackId, weatherId, carId, upgrades, seed) {
- const race = createRace({ trackId, weatherId, mode: "tt", carId, upgrades, seed: (seed || 42) + 555 }); let guard = 0;
+export function generateHouseGhost(trackId, weatherId, carId, upgrades, seed, reversed = false) {
+ const race = createRace({ trackId, weatherId, mode: "tt", carId, upgrades, seed: (seed || 42) + 555, reversed }); let guard = 0;
  while (race.lapTimes.length < 2 && guard < 60 * 300) { stepRace(race, botInput(race, { pace: 0.955, nitro: false })); guard++; }
  return { samples: race.ghost.samples, lapTime: race.ghost.lapTime }; }

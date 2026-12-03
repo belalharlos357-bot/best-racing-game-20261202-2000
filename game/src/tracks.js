@@ -14,19 +14,16 @@ export const TRACKS = [
  ["old-town-gp", "Old Town GP", "Vieux Port", "oldtown", "day", 3, 4, 20.1, 21.9, 24.1, "Cobbles and café corners.", [[0,0,48],[4,0,48],[0,0,36],[-4,0,48],[2,0,52],[-2,0,52],[5,0,44],[0,0,36],[-5,0,46],[3,0,52],[0,0,40],[-3,0,50],[4,0,46],[0,0,54]]],
  ["tidewater-loop", "Tidewater Loop", "Estuary Flats", "tide", "rain", 3, 3, 21.9, 23.7, 25.9, "Salt spray, standing water.", [[0,0,62],[2,0,74],[0,0,50],[-3,1,68],[0,0,48],[4,0,64],[-2,0,66],[0,-1,50],[3,1,64],[0,0,50],[-4,0,60],[2,0,62],[0,0,68]]],
 ].map(([id, name, place, theme, weather, laps, difficulty, gold, silver, bronze, blurb, sections, surface]) => ({ id, name, place, theme, weather, laps, difficulty, gold, silver, bronze, blurb, sections, surface })); export function trackById(id) { for (const t of TRACKS) if (t.id === id) return t; return TRACKS[0]; }
-const THEME_OBJECTS = { coast: ["palm", "palm", "sign", "grandstand", "lighthouse", "rock", "ferris"],
- neon: ["tower", "neon-sign", "tower", "neon-sign", "billboard", "lamp", "holo"], alpine: ["pine", "pine", "chalet", "rock", "sign", "pine", "lift"],
- desert: ["cactus", "mesa", "cactus", "rock", "sign", "dune", "spire"], jungle: ["broadleaf", "broadleaf", "vine-post", "waterfall", "sign", "broadleaf", "canopy"],
- harbor: ["crane", "container", "crane", "lamp", "container", "lighthouse", "ship"], canyon: ["rock", "arch", "rock", "cactus", "sign", "mesa", "spire"],
- aurora: ["pine", "ice-spike", "pine", "sign", "ice-spike", "lamp", "lift"],
- sakura: ["broadleaf", "sign", "broadleaf", "lamp", "grandstand", "broadleaf", "torii"], volcano: ["rock", "mesa", "rock", "sign", "cactus", "arch", "spire"],
- oldtown: ["tower", "lamp", "billboard", "sign", "lamp", "tower", "ferris"], tide: ["lighthouse", "palm", "sign", "rock", "lamp", "grandstand", "ferris"],
-};
+export const LAYOUT_COUNT = TRACKS.length * 2;
+export function layoutIdOf(track, reversed) { return track.id + (reversed ? "-rev" : ""); }
+export function layoutNameOf(track, reversed) { return track.name + (reversed ? " Reverse" : ""); }
+export function reversedSections(track) { return track.sections.slice().reverse().map(([c, h, n]) => [-c, -h, n]); }
+const THEME_OBJECTS = { coast: ["palm","palm","sign","grandstand","lighthouse","rock","ferris"], neon: ["tower","neon-sign","tower","neon-sign","billboard","lamp","holo"], alpine: ["pine","pine","chalet","rock","sign","pine","lift"], desert: ["cactus","mesa","cactus","rock","sign","dune","spire"], jungle: ["broadleaf","broadleaf","vine-post","waterfall","sign","broadleaf","canopy"], harbor: ["crane","container","crane","lamp","container","lighthouse","ship"], canyon: ["rock","arch","rock","cactus","sign","mesa","spire"], aurora: ["pine","ice-spike","pine","sign","ice-spike","lamp","lift"], sakura: ["broadleaf","sign","broadleaf","lamp","grandstand","broadleaf","torii"], volcano: ["rock","mesa","rock","sign","cactus","arch","spire"], oldtown: ["tower","lamp","billboard","sign","lamp","tower","ferris"], tide: ["lighthouse","palm","sign","rock","lamp","grandstand","ferris"] };
 export const LANDMARK_KINDS = ["ferris", "spire", "lift", "torii", "ship", "holo", "canopy", "grandstand", "lighthouse", "mesa", "arch", "waterfall", "crane"]; export const THEME_GROUND = { coast: ["#57a85a", "#4f9c52"], neon: ["#232838", "#1e2434"],
  alpine: ["#dfe9f4", "#d2dfef"], desert: ["#e0b878", "#d4ab63"], jungle: ["#3d7d3a", "#356f33"], harbor: ["#6d7a7c", "#626e70"],
  canyon: ["#c98a5a", "#bd7f4f"], aurora: ["#cfe0f2", "#c0d4ea"], sakura: ["#7fae62", "#739f57"], volcano: ["#5a4a44", "#4f403b"],
- oldtown: ["#8a7f72", "#7d7266"], tide: ["#6f9a8a", "#628a7b"], }; export function buildSegments(track) {
- const segs = []; let y = 0; let prevCurve = 0; let prevHill = 0; for (const [curve, hill, count] of track.sections) {
+ oldtown: ["#8a7f72", "#7d7266"], tide: ["#6f9a8a", "#628a7b"], }; export function buildSegments(track, reversed = false) {
+ const segs = []; let y = 0; let prevCurve = 0; let prevHill = 0; for (const [curve, hill, count] of reversed ? reversedSections(track) : track.sections) {
   for (let i = 0; i < count; i++) { const blend = count <= 16 ? 1 : clamp(Math.min(i, count - 1 - i) / 8, 0, 1);
    const c = prevCurve + (curve - prevCurve) * blend; const h = prevHill + (hill - prevHill) * blend; y += h * 14;
    segs.push({ index: segs.length, curve: c, y, objects: [], board: 0, apex: false, brakeLine: 0, brakeDist: -1, brakeDir: 0, brakeX: 0, sand: 0 });
@@ -34,7 +31,7 @@ export const LANDMARK_KINDS = ["ferris", "spire", "lift", "torii", "ship", "holo
   prevCurve = curve; prevHill = hill; }
  const tail = Math.min(40, segs.length); for (let i = 0; i < tail; i++) {
   const seg = segs[segs.length - tail + i]; seg.y *= 1 - i / tail; seg.curve *= 1 - i / tail; }
- const rng = makeRng(9000 + TRACKS.indexOf(track) * 7717); const kinds = THEME_OBJECTS[track.theme] || THEME_OBJECTS.coast; let nextObject = 6;
+ const rng = makeRng(9000 + TRACKS.indexOf(track) * 7717 + (reversed ? 31337 : 0)); const kinds = THEME_OBJECTS[track.theme] || THEME_OBJECTS.coast; let nextObject = 6;
  for (let i = 0; i < segs.length; i++) { const seg = segs[i]; if (i >= nextObject) { const side = rng() < 0.5 ? -1 : 1;
    seg.objects.push({ side, offset: 1.5 + rng() * 2.6, kind: kinds[Math.floor(rng() * kinds.length) % kinds.length], seed: Math.floor(rng() * 100000) });
    if (rng() < 0.4) {
@@ -62,8 +59,9 @@ export const LANDMARK_KINDS = ["ferris", "spire", "lift", "torii", "ship", "holo
 export function trackLength(segs) { return segs.length * SEGMENT_LENGTH; }
 export function segmentAt(segs, z) { const total = trackLength(segs); const wrapped = ((z % total) + total) % total;
  return segs[Math.floor(wrapped / SEGMENT_LENGTH) % segs.length]; }
-export function countCorners(track) { return buildSegments(track).filter((s) => s.apex).length; }
+export function countCorners(track, reversed = false) { return buildSegments(track, reversed).filter((s) => s.apex).length; }
 export function totalCorners() { return TRACKS.reduce((sum, t) => sum + countCorners(t), 0); }
+export function layoutStats() { let fwd = 0, rev = 0; for (const t of TRACKS) { fwd += countCorners(t); rev += countCorners(t, true); } return { layouts: LAYOUT_COUNT, fwd, rev }; }
 export function buildMapPoints(segs) { const points = [{ x: 0, y: 0 }]; let heading = -Math.PI / 2; let x = 0; let y = 0; let curveSum = 0;
  for (const seg of segs) curveSum += seg.curve; const turn = curveSum === 0 ? 0.004 : clamp((2 * Math.PI) / curveSum, -0.05, 0.05);
  const turnScale = Math.abs(turn) < 0.004 ? (turn < 0 ? -0.004 : 0.004) : turn; for (const seg of segs) {

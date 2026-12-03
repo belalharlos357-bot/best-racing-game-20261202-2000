@@ -1,5 +1,5 @@
 import { makeRng, clamp, fnvHash } from "./random.js";
-import { trackById, buildSegments, trackLength, segmentAt, cornerSpeedFraction, brakePointAhead, SEGMENT_LENGTH } from "./tracks.js";
+import { trackById, buildSegments, trackLength, segmentAt, cornerSpeedFraction, brakePointAhead, SEGMENT_LENGTH, layoutIdOf, layoutNameOf } from "./tracks.js";
 import { carById, buildGrid } from "./cars.js";
 import { weatherById, gripCornerFactor } from "./weather.js";
 import { applyUpgrades, medalForLap, POINTS_TABLE } from "./progression.js";
@@ -48,7 +48,7 @@ function makeCar(entry, weather) {
 }
 
 export function createRace(options) {
- const track = trackById(options.trackId), weather = weatherById(options.weatherId || track.weather), segments = buildSegments(track);
+ const track = trackById(options.trackId), weather = weatherById(options.weatherId || track.weather), reversed = !!options.reversed, segments = buildSegments(track, reversed);
  const mode = options.mode || "gp", playerCar = carById(options.carId || "kestrel");
  const playerStats = applyUpgrades(playerCar, options.upgrades || {});
  const solo = mode === "tt" || mode === "drift" || mode === "heat";
@@ -58,19 +58,19 @@ export function createRace(options) {
  const rng = makeRng(options.seed || 42), apexSegs = segments.filter((sg) => sg.apex).map((sg) => sg.index);
  const goldenOff = apexSegs.length ? ((options.seed || 42) % apexSegs.length + apexSegs.length) % apexSegs.length : 0;
  const race = {
-  track, weather, segments, mode, cars, player, headlights: !!weather.beam, rng,
+  track, weather, segments, mode, cars, player, headlights: !!weather.beam, rng, reversed, layoutId: layoutIdOf(track, reversed), layoutName: layoutNameOf(track, reversed),
   trackLen: trackLength(segments), laps, raceDist: laps * trackLength(segments),
   phase: "countdown", countdownT: 0, time: 0, stepCount: 0,
   launch: { lights: 0, hold: 0.5 + rng() * 0.7, goAt: 0, reaction: null, quality: "", jumpStart: false, boostT: 0, penaltyT: 0 },
   events: [], standings: [], lapStartTime: 0, lapTimes: [], bestLap: null, lapSamples: [], sampleClock: 0,
   ghost: { active: false, source: "", samples: [], lapTime: null, dist: 0, x: 0, dz: 0, delta: 0, chainDelta: 0 },
   apexSegs, goldenOff,
-  chain: { count: 0, timer: 0, goldenSeg: apexSegs.length ? apexSegs[goldenOff % apexSegs.length] : -1, goldenLap: 0 },
+  chain: { count: 0, timer: 0, goldenSeg: apexSegs.length ? apexSegs[goldenOff % apexSegs.length] : -1, goldenLap: 0, goldenTurn: apexSegs.length ? (goldenOff % apexSegs.length) + 1 : 0, goldSegsByLap: apexSegs.length ? [apexSegs[goldenOff % apexSegs.length]] : [] },
   houseGhostLap: null, beatHouseGhost: false, beatOwnGhost: false,
   drift: { score: 0, chain: 1, chainT: 0, idleT: 0, runScore: 0 }, heat: { score: 0 },
   brakeCue: { distM: -1, inZone: false, onLine: false, urgent: false },
   knockout: { timer: KNOCKOUT_INTERVAL, eliminatedNames: [] },
-  stats: { collisions: 0, overtakes: 0, placesGained: 0, slipstreamSeconds: 0, nitroUses: 0, driftScore: 0, maxChain: 1, topSpeedKmh: 0, nearMisses: 0, cleanCorners: 0, windowSeconds: 0, brakeBoosts: 0, brakeBoostSeconds: 0, apexHits: 0, heatScore: 0, chainPeak: 0, chainBurns: 0, goldenHits: 0, chainScore: 0, brakeLineHits: 0, brakeLineBrakes: 0, brakeLineScore: 0, towPasses: 0, packPeak: 0, beamBrakeHits: 0, sandDrift: 0, emberPeak: 0, emberBurns: 0, emberOverheats: 0, emberEarned: 0, blockMoves: 0, lateBrakes: 0, hunterTows: 0 },
+  stats: { collisions: 0, overtakes: 0, placesGained: 0, slipstreamSeconds: 0, nitroUses: 0, driftScore: 0, maxChain: 1, topSpeedKmh: 0, nearMisses: 0, cleanCorners: 0, windowSeconds: 0, brakeBoosts: 0, brakeBoostSeconds: 0, apexHits: 0, heatScore: 0, chainPeak: 0, chainBurns: 0, goldenHits: 0, goldMoves: 0, goldDouble: 0, chainScore: 0, brakeLineHits: 0, brakeLineBrakes: 0, brakeLineScore: 0, towPasses: 0, packPeak: 0, beamBrakeHits: 0, sandDrift: 0, emberPeak: 0, emberBurns: 0, emberOverheats: 0, emberEarned: 0, blockMoves: 0, lateBrakes: 0, hunterTows: 0 },
   startPosition: player.position, bestPosition: player.position, lastBumpStep: -100, inCorner: false, cornerClean: true, result: null, message: "",
  };
  race.launch.goAt = 5 * LIGHT_STEP + race.launch.hold;
@@ -98,13 +98,10 @@ function driveCar(race, car, input, dt) {
  car.braking = input.brake && car.speed > 60;
  const load = Math.abs(seg.curve) * ratio;
  const tyreTarget = clamp(30 + load * 24 + (car.drifting ? 14 : 0) + (car.sliding ? 8 : 0), 20, 102);
- car.tyre += (tyreTarget - car.tyre) * 0.55 * dt;
- if (car.offroad) car.tyre -= 3 * dt;
- car.tyre = clamp(car.tyre, 0, 100);
+ car.tyre += (tyreTarget - car.tyre) * 0.55 * dt; if (car.offroad) car.tyre -= 3 * dt; car.tyre = clamp(car.tyre, 0, 100);
  car.effGrip = car.baseGrip * tyreGripFactor(car.tyre, car.stats);
  if (car.isPlayer && tyreState(car.tyre, car.stats) === "WINDOW" && car.speed > 2000) {
-  st.windowSeconds += dt;
-  if (race.mode === "heat") race.heat.score += 100 * dt * (1 + race.chain.count * 0.008);
+  st.windowSeconds += dt; if (race.mode === "heat") race.heat.score += 100 * dt * (1 + race.chain.count * 0.008);
  }
  if (car.isPlayer && seg.brakeLine > 0) {
   if (input.brake && car.speed > 800) {
@@ -113,20 +110,15 @@ function driveCar(race, car, input, dt) {
   }
  } else if (car.isPlayer && Math.abs(seg.curve) < 2.2) { car.brakeCharge = 0; car.brakeCounted = false; }
  if (input.brake && car.speed > 500) car.brakeHeat += (46 + (car.isPlayer && race.mode !== "drift" ? 15 * seg.brakeLine : 0)) * dt;
- car.brakeHeat -= (4 + (car.stats.cool || 0) * 1.2) * dt;
- const wasBoosting = car.brakeBoosting;
- if (car.boostCd > 0) car.boostCd -= dt;
+ car.brakeHeat -= (4 + (car.stats.cool || 0) * 1.2) * dt; const wasBoosting = car.brakeBoosting; if (car.boostCd > 0) car.boostCd -= dt;
  if (car.brakeBoosting) { car.brakeBoosting = input.throttle && car.brakeHeat > 12 && car.speed > 600; if (!car.brakeBoosting) car.boostCd = 1.2; }
  else car.brakeBoosting = car.boostCd <= 0 && input.throttle && car.brakeHeat > 40 && car.speed > 600;
  if (car.brakeBoosting) {
   car.brakeHeat -= 30 * dt; car.meter += 4 * dt;
-  if (car.isPlayer) {
-   st.brakeBoostSeconds += dt;
-   if (!wasBoosting) { st.brakeBoosts++; race.events.push({ type: "brake-boost" }); if (race.mode === "heat") race.heat.score += 250; }
-  }
+  if (car.isPlayer) { st.brakeBoostSeconds += dt;
+   if (!wasBoosting) { st.brakeBoosts++; race.events.push({ type: "brake-boost" }); if (race.mode === "heat") race.heat.score += 250; } }
  }
- car.brakeHeat = clamp(car.brakeHeat, 0, 100);
- if (car.apexPulse > 0) car.apexPulse -= dt;
+ car.brakeHeat = clamp(car.brakeHeat, 0, 100); if (car.apexPulse > 0) car.apexPulse -= dt;
  if (car.isPlayer) {
   const ch = race.chain;
   if (ch.timer > 0) { ch.timer -= dt; if (ch.timer <= 0 && ch.count > 0) { ch.count = 0; race.events.push({ type: "chain-lost" }); } }
@@ -147,7 +139,7 @@ function driveCar(race, car, input, dt) {
    }
    if (car.emberT > 0) {
     car.emberT -= dt; car.emberHeat += 30 * dt;
-    if (car.slipstream) car.towArmT = Math.max(car.towArmT, 1.9);
+    if (car.slipstream) car.towArmT = Math.max(car.towArmT, 2.4);
     if (car.emberHeat >= 100) { car.emberT = 0; car.emberHeat = 55; car.emberLock = 1.6; st.emberOverheats++; race.events.push({ type: "ember-overheat" }); }
    } else car.emberHeat = Math.max(0, car.emberHeat - (input.brake ? 17 : 11) * dt);
   }
@@ -192,13 +184,14 @@ function driveCar(race, car, input, dt) {
   const apexOk = race.mode === "drift" ? !car.sliding : car.speed <= limit * 1.08;
   if (onLine && car.speed >= limit * 0.70 && apexOk) {
    const gain = golden ? 2 : 1;
+   const goldDouble = golden && ch.count > 0;
    st.apexHits++;
-   if (golden) { st.goldenHits++; bankEmber(race, car, 8); }
+   if (golden) { st.goldenHits++; if (goldDouble) st.goldDouble++; bankEmber(race, car, goldDouble ? 16 : 8); }
    ch.count = Math.min(12, ch.count + gain); ch.timer = 12;
    st.chainPeak = Math.max(st.chainPeak, ch.count); st.chainScore += 100 * ch.count * gain;
    car.meter = clamp(car.meter + 6 * gain * (1 + ch.count * 0.2), 0, 100);
    car.apexPulse = golden ? 1.4 : 0.8;
-   race.events.push({ type: golden ? "golden-apex" : "apex", chain: ch.count });
+   race.events.push({ type: golden ? "golden-apex" : "apex", chain: ch.count, goldDouble, turn: ch.goldenTurn });
    if (race.mode === "heat") race.heat.score += 150 * gain * (1 + ch.count * 0.2);
    if (car.brakeCharge >= 0.12) {
     car.brakeCharge = 0; st.brakeLineHits++; bankEmber(race, car, 5);
@@ -227,24 +220,19 @@ function driveCar(race, car, input, dt) {
   car.scraping = car.speed > 1500;
   if (car.isPlayer) { race.cornerClean = false; if (car.scraping && race.stepCount % 20 === 0) race.events.push({ type: "scrape" }); }
  }
- car.speed = clamp(car.speed, 0, topSpeed * 1.02);
- car.progress += car.speed * dt;
+ car.speed = clamp(car.speed, 0, topSpeed * 1.02); car.progress += car.speed * dt;
  car.z = ((car.progress % race.trackLen) + race.trackLen) % race.trackLen;
- if (car.drifting) car.meter += 14 * car.stats.nitro * dt;
- if (car.slipstream) car.meter += 10 * dt;
- const wasNitro = car.nitroActive;
- car.nitroActive = input.nitro && car.meter > 0.5 && car.speed > 800;
+ if (car.drifting) car.meter += 14 * car.stats.nitro * dt; if (car.slipstream) car.meter += 10 * dt;
+ const wasNitro = car.nitroActive; car.nitroActive = input.nitro && car.meter > 0.5 && car.speed > 800;
  if (car.nitroActive) { car.meter -= 34 * dt; if (!wasNitro && car.isPlayer) { st.nitroUses++; race.events.push({ type: "nitro" }); } }
  car.meter = clamp(car.meter, 0, 100);
  if (car.isPlayer) {
   const drift = race.drift;
   if (car.drifting) {
-   drift.chainT += dt; drift.idleT = 0;
-   drift.chain = 1 + Math.min(4, Math.floor(drift.chainT / 1.1));
+   drift.chainT += dt; drift.idleT = 0; drift.chain = 1 + Math.min(4, Math.floor(drift.chainT / 1.1));
    let gained = 140 * ratio * Math.abs(input.steer) * car.stats.drift * drift.chain * dt * 10;
    if (seg.sand) { gained *= 1.4; st.sandDrift += gained; }
-   drift.runScore += gained; drift.score += gained;
-   st.maxChain = Math.max(st.maxChain, drift.chain);
+   drift.runScore += gained; drift.score += gained; st.maxChain = Math.max(st.maxChain, drift.chain);
   } else {
    drift.idleT += dt;
    if (drift.idleT > 2.2 && drift.chainT > 0) {
@@ -277,32 +265,20 @@ function aiInput(race, car, dt) {
  else if (car.speed > target + 130) input.brake = true;
  else input.throttle = car.speed < target;
  let desiredX = racingLineX(curveAhead) + car.lineWander, blocker = null, blockerDz = Infinity;
- for (const other of race.cars) {
-  if (other === car || other.eliminated) continue;
-  const dz = other.progress - car.progress;
-  if (dz > 0 && dz < 340 && Math.abs(other.x - car.x) < 0.55 && dz < blockerDz) { blocker = other; blockerDz = dz; }
- }
- if (blocker) {
-  desiredX = clamp(blocker.x + (blocker.x > 0 ? -1 : 1) * 0.62, -0.85, 0.85);
-  if (rival.aggression > 0.8 && blockerDz < 160) input.throttle = true;
- }
+ for (const other of race.cars) { if (other === car || other.eliminated) continue; const dz = other.progress - car.progress;
+  if (dz > 0 && dz < 340 && Math.abs(other.x - car.x) < 0.55 && dz < blockerDz) { blocker = other; blockerDz = dz; } }
+ if (blocker) { desiredX = clamp(blocker.x + (blocker.x > 0 ? -1 : 1) * 0.62, -0.85, 0.85); if (rival.aggression > 0.8 && blockerDz < 160) input.throttle = true; }
  if (car.blockCd > 0) car.blockCd -= dt;
  if (style === "blocker" && !blocker) {
   let follower = null, followerDz = Infinity;
-  for (const other of race.cars) {
-   if (other === car || other.eliminated) continue;
-   const dz = car.progress - other.progress;
-   if (dz > 60 && dz < 440 && other.speed > car.speed + 120 && Math.abs(other.x - car.x) < 0.95 && dz < followerDz) { follower = other; followerDz = dz; }
-  }
+  for (const other of race.cars) { if (other === car || other.eliminated) continue; const dz = car.progress - other.progress;
+   if (dz > 60 && dz < 440 && other.speed > car.speed + 120 && Math.abs(other.x - car.x) < 0.95 && dz < followerDz) { follower = other; followerDz = dz; } }
   if (follower) { desiredX = clamp(follower.x * 0.6, -0.8, 0.8); if (car.blockCd <= 0) { race.stats.blockMoves++; car.blockCd = 1.4; } }
  }
  if (style === "hunter" && !blocker) {
   let prey = null, preyDz = Infinity;
-  for (const other of race.cars) {
-   if (other === car || other.eliminated) continue;
-   const dz = other.progress - car.progress;
-   if (dz > 320 && dz < 1000 && dz < preyDz) { prey = other; preyDz = dz; }
-  }
+  for (const other of race.cars) { if (other === car || other.eliminated) continue; const dz = other.progress - car.progress;
+   if (dz > 320 && dz < 1000 && dz < preyDz) { prey = other; preyDz = dz; } }
   if (prey) desiredX = clamp(prey.x, -0.85, 0.85);
  }
  if (car.slipstream && !car.wasSlip && style === "hunter") race.stats.hunterTows++;
@@ -328,7 +304,7 @@ function updateSlipstream(race) {
    const dz = other.progress - car.progress;
    if (dz > 45 && dz < 285 && Math.abs(other.x - car.x) < 0.42) { car.slipstream = true; break; }
   }
-  if (car.slipstream) { car.towT += DT * (car.emberT > 0 ? 1.6 : 1); if (car.towT >= 0.3) car.towArmT = 1.9; }
+  if (car.slipstream) { car.towT += DT * (car.emberT > 0 ? 1.6 : 1); if (car.towT >= 0.22) car.towArmT = 2.4; }
   else car.towT = Math.max(0, car.towT - DT * 0.5);
   if (car.isPlayer && car.slipstream) { race.stats.slipstreamSeconds += DT; if (race.stepCount % 45 === 0) race.events.push({ type: "slipstream" }); }
  }
@@ -337,8 +313,7 @@ function updateSlipstream(race) {
 function updateCollisions(race) {
  const cars = race.cars, player = race.player;
  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
-  const a = cars[i], b = cars[j];
-  if (a.eliminated || b.eliminated) continue;
+  const a = cars[i], b = cars[j]; if (a.eliminated || b.eliminated) continue;
   const dz = Math.abs(a.progress - b.progress), dx = a.x - b.x;
   if (dz < 48 && Math.abs(dx) < 0.34) {
    const push = (0.34 - Math.abs(dx)) * 0.5 + 0.01, dir = dx >= 0 ? 1 : -1;
@@ -359,8 +334,7 @@ function updateCollisions(race) {
    if (player.towArmT > 0) {
     race.stats.towPasses++; bankEmber(race, player, 10);
     player.meter = clamp(player.meter + 14, 0, 100); player.towBoostT = 1.0;
-    player.towCharge = Math.min(3, player.towCharge + 1);
-    race.chain.timer = Math.max(race.chain.timer, 6);
+    player.towCharge = Math.min(3, player.towCharge + 1); race.chain.timer = Math.max(race.chain.timer, 6);
     car.meter = Math.max(0, car.meter - 55); car.towBlockT = 3.5; car.towT = 0;
     race.events.push({ type: "tow-pass", name: car.name, charge: player.towCharge });
    }
@@ -409,7 +383,7 @@ function finishRace(race) {
   if (neighbour) { marginSeconds = Math.abs(projectedFinish(race, neighbour) - projectedFinish(race, player)); photoFinish = marginSeconds < 0.5; }
  }
  race.result = {
-  mode: race.mode, trackId: race.track.id, weather: race.weather.id, finished: !player.eliminated, position,
+  mode: race.mode, trackId: race.track.id, reversed: race.reversed, layoutId: race.layoutId, layoutName: race.layoutName, weather: race.weather.id, finished: !player.eliminated, position,
   time: race.time, bestLap: race.bestLap, lapTimes: [...race.lapTimes],
   medal: race.mode === "tt" && race.bestLap !== null ? medalForLap(race.track, race.bestLap) : "",
   marginSeconds, photoFinish,
@@ -429,17 +403,14 @@ function updatePlayerLap(race) {
  if (race.sampleClock >= 0.1 && lapIndex >= 0) { race.sampleClock = 0; race.lapSamples.push({ t: lapElapsed, d: lapDist, x: player.x }); }
  ghost.active = ghost.samples.length > 1 && lapIndex >= 0 && (ghost.source === "house" || lapIndex >= 1);
  if (ghost.active) {
-  const samples = ghost.samples;
-  let effT = lapElapsed, extra = 0;
+  const samples = ghost.samples; let effT = lapElapsed, extra = 0;
   if (ghost.lapTime && ghost.lapTime > 0) while (effT > ghost.lapTime) { effT -= ghost.lapTime; extra += race.trackLen; }
   let lo = 0, hi = samples.length - 1;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (samples[mid].t < effT) lo = mid + 1; else hi = mid; }
   const after = samples[lo], before = samples[Math.max(0, lo - 1)];
   const t = clamp((effT - before.t) / Math.max(0.0001, after.t - before.t), 0, 1);
-  ghost.dist = extra + before.d + (after.d - before.d) * t;
-  ghost.x = before.x + (after.x - before.x) * t;
-  ghost.dz = ghost.dist - lapDist;
-  ghost.delta = ghost.dz / Math.max(player.speed, 2500);
+  ghost.dist = extra + before.d + (after.d - before.d) * t; ghost.x = before.x + (after.x - before.x) * t;
+  ghost.dz = ghost.dist - lapDist; ghost.delta = ghost.dz / Math.max(player.speed, 2500);
   ghost.chainDelta = ghost.delta - race.chain.count * 0.07 - (player.burnT > 0 ? 0.15 : 0);
  }
  if (lapIndex > player.lapIndex) {
@@ -454,10 +425,14 @@ function updatePlayerLap(race) {
    if (lapIndex + 1 === race.laps) race.events.push({ type: "final-lap" });
   }
   player.lapIndex = lapIndex; race.lapStartTime = race.time; race.lapSamples = [];
-  if (race.apexSegs.length) {
+  if (race.apexSegs.length && lapIndex < race.laps) {
+   const prevGold = race.chain.goldSegsByLap[race.chain.goldSegsByLap.length - 1];
    race.chain.goldenLap = lapIndex;
    race.chain.goldenSeg = race.apexSegs[(lapIndex * 2 + 1 + race.goldenOff) % race.apexSegs.length];
-   race.events.push({ type: "golden-next" });
+   race.chain.goldenTurn = race.apexSegs.indexOf(race.chain.goldenSeg) + 1;
+   if (lapIndex === 0) race.chain.goldSegsByLap = [race.chain.goldenSeg];
+   else { race.chain.goldSegsByLap.push(race.chain.goldenSeg); if (race.chain.goldenSeg !== prevGold) race.stats.goldMoves++; }
+   race.events.push({ type: "gold-corner", turn: race.chain.goldenTurn, lap: lapIndex + 1, seg: race.chain.goldenSeg });
   }
  }
  const seg = segmentAt(race.segments, player.progress), inCorner = Math.abs(seg.curve) > 2.2;
@@ -489,6 +464,7 @@ export function stepRace(race, playerInput) {
    launch.reaction = playerInput.throttle ? 0 : null;
    if (launch.jumpStart) { launch.quality = "JUMP START"; launch.penaltyT = 0.9; }
    race.events.push({ type: "go" });
+   if (race.apexSegs.length) race.events.push({ type: "gold-corner", turn: race.chain.goldenTurn, lap: 1, seg: race.chain.goldenSeg });
   }
   return race;
  }
@@ -516,16 +492,13 @@ export function stepRace(race, playerInput) {
    if (!car.isPlayer) race.events.push({ type: "rival-finish", name: car.name });
   }
  }
- updateCollisions(race);
- updateStandings(race);
+ updateCollisions(race); updateStandings(race);
  if (race.player.position < prevPosition) race.stats.overtakes += prevPosition - race.player.position;
- race.stats.topSpeedKmh = Math.max(race.stats.topSpeedKmh, speedToKmh(race.player.speed));
- updatePlayerLap(race);
+ race.stats.topSpeedKmh = Math.max(race.stats.topSpeedKmh, speedToKmh(race.player.speed)); updatePlayerLap(race);
  if (race.mode === "knockout") {
   race.knockout.timer -= DT;
   if (race.knockout.timer <= 0) {
-   race.knockout.timer = KNOCKOUT_INTERVAL;
-   const alive = race.cars.filter((car) => !car.eliminated);
+   race.knockout.timer = KNOCKOUT_INTERVAL; const alive = race.cars.filter((car) => !car.eliminated);
    if (alive.length > 1) {
     const last = alive.reduce((worst, car) => (car.progress < worst.progress ? car : worst), alive[0]);
     last.eliminated = true; race.knockout.eliminatedNames.push(last.name);
@@ -538,6 +511,8 @@ export function stepRace(race, playerInput) {
  if (race.player.finished && race.phase !== "finished") finishRace(race);
  return race;
 }
+
+export function goldCornerInfo(race) { return { seg: race.chain.goldenSeg, turn: race.chain.goldenTurn, lap: race.chain.goldenLap + 1, turns: race.apexSegs.length, moves: race.stats.goldMoves, doubles: race.stats.goldDouble, byLap: [...race.chain.goldSegsByLap] }; }
 
 export function raceHash(race) {
  const s = race.stats, parts = [race.time.toFixed(3), s.driftScore, s.collisions, s.overtakes, s.apexHits, s.chainPeak, s.chainBurns, s.goldenHits];

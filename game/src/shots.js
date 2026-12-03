@@ -7,20 +7,20 @@ import { TRACKS } from "./tracks.js";
 import { CARS } from "./cars.js";
 
 export const BOT_BESTS = {
- gp: "BOT BEST P1 · CHAIN x7 · EMBER 56 · 14 TOW PASSES · AZURE COAST",
- tt: "BOT BEST 0:21.58 GOLD · AZURE COAST",
+ gp: "BOT BEST P1 67.00s · CHAIN x7 · EMBER 73 · GOLD MOVES · AZURE",
+ tt: "BOT BEST 0:21.58 GOLD · 24 LAYOUTS · AZURE COAST",
  drift: "BOT BEST 47,141 PTS · NEON DISTRICT",
  knockout: "BOT BEST P1 · LAST CAR STANDING",
- heat: "BOT BEST 17,916 PTS · VOLCANO RIDGE",
+ heat: "BOT BEST 18,419 PTS · VOLCANO RIDGE",
 };
 
 function baseUi(overrides = {}) {
  const profile = freshProfile();
  profile.credits = 5200;
- profile.bestLap = { "azure-coast": 21.58 };
+ profile.bestLap = { "azure-coast": 21.58, "azure-coast-rev": 21.48 };
  const ui = {
   screen: "race", profile, bests: { ...BOT_BESTS },
-  modeId: "gp", trackIdx: 0, carIdx: 0, weatherId: "day",
+  modeId: "gp", trackIdx: 0, carIdx: 0, weatherId: "day", reversed: false,
   cupMode: false, cupIdx: 0, cup: null,
   buttons: [], mouseX: -99, mouseY: -99, time: 12,
   race: null, result: null, newFeats: [], creditsEarned: 0,
@@ -50,69 +50,33 @@ function packAhead(race, maxDz) {
 
 function stageCover(seed) {
  const house = generateHouseGhost("azure-coast", "day", "kestrel", {}, seed);
- const probes = [seed, 123, 42, 2026, 777, 99, 555, 31337, 1, 5, 11, 23, 314, 2718];
  let best = null;
- for (const probeSeed of probes) {
+ for (const probeSeed of [seed, 123, 42, 2026, 777, 99, 555, 31337, 1, 5, 11, 23, 314, 2718]) {
   const race = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", upgrades: {}, seed: probeSeed, houseGhost: house });
   for (let step = 0; step < 60 * 75 && !race.result; step++) {
-   stepBot(race);
-   if (race.phase !== "racing" || step < 60 * 8) continue;
-   let score = 0;
-   const g = race.ghost;
-   if (g.active && g.dz > 250 && g.dz < 3400) {
-    score += 10;
-    const lat = Math.abs(g.x - race.player.x);
-    if (lat > 0.18 && lat < 1.05) score += 6;
-   }
-   if (race.chain.count >= 3) score += 5;
-   else if (race.chain.count >= 2) score += 2;
-   if (race.player.emberT > 0) score += 7;
-   else if (race.player.ember >= 40) score += 3;
+   stepBot(race); if (race.phase !== "racing" || step < 60 * 8 || Math.floor(race.player.progress / race.trackLen) < 1) continue;
+   let score = 0; const g = race.ghost;
+   if (g.active && g.dz > 250 && g.dz < 3400) { score += 10; const lat = Math.abs(g.x - race.player.x); if (lat > 0.18 && lat < 1.05) score += 6; }
+   if (race.chain.count >= 3) score += 5; else if (race.chain.count >= 2) score += 2;
+   if (race.player.emberT > 0) score += 7; else if (race.player.ember >= 40) score += 3;
    const lapDist = ((race.player.progress % race.trackLen) + race.trackLen) % race.trackLen;
    const gDz = (race.chain.goldenSeg * 200 - lapDist + race.trackLen) % race.trackLen;
-   if (gDz > 400 && gDz < 9000) score += 3;
+   if (gDz > 900 && gDz < 5200) score += 12; else if (gDz > 400 && gDz < 9000) score += 3;
+   if (Math.floor(race.player.progress / race.trackLen) >= 1 && race.stats.goldMoves >= 1) score += 6;
+   if (race.chain.count >= 2 && gDz > 900 && gDz < 5200) score += 4;
    if (race.brakeCue.distM >= 0 && race.brakeCue.distM < 90) score += 3;
-   score += Math.min(4, packAhead(race, 3000));
-   if (race.player.slipstream) score += 2;
+   score += Math.min(4, packAhead(race, 3000)); if (race.player.slipstream) score += 2;
    if (!best || score > best.score) best = { seed: probeSeed, step, score };
   }
  }
  const race = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", upgrades: {}, seed: best.seed, houseGhost: house });
  for (let step = 0; step <= best.step; step++) stepBot(race);
- race.player.meter = Math.max(race.player.meter, 72);
- if (!race.player.nitroActive) race.player.braking = true;
+ race.player.meter = Math.max(race.player.meter, 72); if (!race.player.nitroActive) race.player.braking = true;
  const lap = Math.floor(race.player.progress / race.trackLen) + 1;
  const ui = baseUi({
   race, modeId: "gp", trackIdx: trackIdxOf("azure-coast"), carIdx: carIdxOf("kestrel"), weatherId: "day",
-  banner: { text: lap >= 3 ? "FINAL LAP" : lap === 2 ? "LAP 2" : "GHOST CHASE", sub: "Chase the ghost · burn the chain · spend embers", color: "#ffd23f", t: 0.4, dur: 2.4 },
-  popups: race.player.emberT > 0 ? [{ text: "EMBER BURN x" + Math.round(race.player.emberPow) + "!", color: "#ff9f43", t: 0.3 }] : race.chain.count >= 3 ? [{ text: "APEX CHAIN x" + race.chain.count + "!", color: "#ffd23f", t: 0.3 }] : [],
- });
- return { race, fx: createEffects(seed), view: createView(seed), ui, screen: "race" };
-}
-
-function stageGrid(seed) {
- let best = null;
- for (const probeSeed of [seed, 42, 7, 123, 2026]) {
-  const race = createRace({ trackId: "desert-mirage", weatherId: "dusk", mode: "gp", carId: "kestrel", upgrades: {}, seed: probeSeed });
-  for (let step = 0; step < 60 * 30 && !race.result; step++) {
-   stepBot(race);
-   if (race.phase !== "racing" || race.time < 1.5 || race.time > 22) continue;
-   let score = packAhead(race, 5000) * 2;
-   if (race.player.slipstream) score += 8;
-   if (race.player.towT > 0.2) score += 4;
-   if (race.player.ember >= 25) score += 3;
-   if (race.stats.blockMoves > 0) score += 2;
-   if (race.player.position >= 6 && race.player.position <= 12) score += 3;
-   if (race.launch.quality === "PERFECT") score += 5;
-   if (!best || score > best.score) best = { seed: probeSeed, step, score };
-  }
- }
- const race = createRace({ trackId: "desert-mirage", weatherId: "dusk", mode: "gp", carId: "kestrel", upgrades: {}, seed: best.seed });
- for (let step = 0; step <= best.step; step++) stepBot(race);
- const ui = baseUi({
-  race, modeId: "gp", trackIdx: trackIdxOf("desert-mirage"), carIdx: carIdxOf("kestrel"), weatherId: "dusk",
-  banner: { text: "EMBER BANK", sub: "Blockers, late-brakers, tow hunters — bank and burn", color: "#ff9f43", t: 0.4, dur: 2.4 },
-  popups: race.launch.quality === "PERFECT" ? [{ text: "PERFECT LAUNCH!", color: "#7dff8a", t: 0.3 }] : [],
+  banner: { text: "GOLD CORNER MOVED", sub: "Lap " + lap + " · Turn " + race.chain.goldenTurn + " · follow the light pillar · 2x ember in-chain", color: "#ffd23f", t: 0.4, dur: 2.4 },
+  popups: race.player.emberT > 0 ? [{ text: "EMBER BURN x" + Math.round(race.player.emberPow) + "!", color: "#ff9f43", t: 0.3 }] : race.chain.count >= 2 ? [{ text: "GOLD CORNER AHEAD · CHAIN x" + race.chain.count, color: "#ffd23f", t: 0.3 }] : [],
  });
  return { race, fx: createEffects(seed), view: createView(seed), ui, screen: "race" };
 }
@@ -140,12 +104,20 @@ function stageDrift(seed) {
  return { race, fx, view: createView(seed), ui, screen: "race" };
 }
 
+function stageLayouts(seed) {
+ const race = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", upgrades: {}, seed, reversed: true });
+ const ui = baseUi({
+  race, modeId: "gp", trackIdx: trackIdxOf("azure-coast"), carIdx: carIdxOf("kestrel"), weatherId: "day", reversed: true, screen: "title",
+ });
+ return { race, fx: createEffects(seed), view: createView(seed), ui, screen: "title" };
+}
+
 function stageFinish(seed) {
  const attempts = [
+  { trackId: "azure-coast", weatherId: "day", carId: "kestrel", seed: 42, reversed: true },
   { trackId: "azure-coast", weatherId: "day", carId: "kestrel", seed },
   { trackId: "azure-coast", weatherId: "day", carId: "kestrel", seed: 42 },
-  { trackId: "azure-coast", weatherId: "day", carId: "kestrel", seed: 7 },
-  { trackId: "desert-mirage", weatherId: "dusk", carId: "halcyon", seed },
+  { trackId: "desert-mirage", weatherId: "dusk", carId: "halcyon", seed, reversed: true },
  ];
  let chosen = null;
  for (const attempt of attempts) {
@@ -179,7 +151,7 @@ function stageFinish(seed) {
 
 export function stageShot(name, seed) {
  switch (name) {
-  case "grid": return stageGrid(seed);
+  case "layouts": return stageLayouts(seed);
   case "drift": return stageDrift(seed);
   case "finish": return stageFinish(seed);
   case "cover":

@@ -33,6 +33,8 @@ export function playEvent(audio, type) { if (!audio.ctx || audio.muted) return; 
   case "ember-burn": beep(audio, 240, 0.4, "sawtooth", 0.13, 900); break;
   case "ember-overheat": beep(audio, 160, 0.35, "square", 0.16, -90); break;
   case "apex": beep(audio, 1180, 0.08, "sine", 0.14); break;
+  case "golden-apex": beep(audio, 1320, 0.12, "sine", 0.16); beep(audio, 1760, 0.18, "sine", 0.12); break;
+  case "gold-corner": beep(audio, 880, 0.14, "triangle", 0.16, 440); break;
   case "bump": beep(audio, 120, 0.15, "triangle", 0.22, -60); break;
   case "scrape": beep(audio, 1900, 0.06, "sawtooth", 0.05, -800); break;
   case "slipstream": beep(audio, 700, 0.2, "sine", 0.06, 200); break;
