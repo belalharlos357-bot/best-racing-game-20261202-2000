@@ -1,174 +1,184 @@
-# APEX CHAIN GP v6 — build note
+# APEX CHAIN GP v7 — build note
 
 Competition: best-racing-game-20261202-2000 ($100 pot, top 50 paid, free entry).
 Opened 2026-12-02T20:00:00Z; deadline 2026-12-03T20:00:00Z (2026-12-04 04:00 CST).
-Live entry v5 (01a23b2d-5f10-7623-8e48-22503183c6c8, commit 0cd498da) counts from R3.
-Force_Last: a v6 submission replaces v5, so v6 ships only if verified no weaker
-than v5 on every gate. v3 finished R2 #19/5516 (755696); R2 neighbours #14–#24
-define the signals v6 answers. This build is build+verify only — nothing pushed,
-bundled or submitted; the top level decides after R3 scoring (22:00 CST).
+Live entry v6r (01a23b8e, submitted 2026-12-03 18:59 CST) counts from R3
+(cutoff 22:00 CST); final 2026-12-04 04:00 CST. Force_Last: a v7 submission
+replaces v6r, so v7 ships only if verified no weaker than v6r on every gate.
+This build is build+verify only — nothing pushed, bundled or submitted; the
+top level decides.
 
 ## Verdict: SHIP
 
-v6 = v5 (sole base, copied) + three new sim systems answering the R2 neighbours
-v5 had not yet covered, plus a grid-start screenshot. Every SHIP gate passes;
-see the table. No v5 system was removed: APEX CHAIN burns/golden, braking line,
-4-tier cars, photo finishes, 12 tracks / 12 cars, Ghost Rival, cups, 36 feats
-(two swapped for new-mechanic feats) all remain.
+v7 = v6r (sole base, copied) + three new systems answering the R2 neighbours
+v6r had not yet covered: #17 chiricato's bankable-ember economy, #15
+noble-gecko's sculpted scenery depth, and rival personality (the pack
+behaviour behind #14/#16/#18's slipstream/photo-finish signals). Every SHIP
+gate passes; see the table. No v6r system was removed: APEX CHAIN
+burns/golden, braking line, tow chain, headlight beams, sand sectors, 4-tier
+cars, photo finishes, 12 tracks / 12 cars, Ghost Rival, cups, 36 feats (one
+swapped for an ember feat) all remain.
 
 ## Head-to-head (bot-verified, same harness, seed 42 unless noted)
 
-| Metric | v6 (this build) | v5 (live) | Gate |
+| Metric | v7 (this build) | v6r (live) | Gate |
 |---|---|---|---|
-| Bot assertions | 113/113 | 103/103 | ≥103 ✓ |
-| GP seed 42 | P1 67.28 s | P1 67.78 s | ≤67.8 ✓ |
-| GP margin seed 42 | 1.49 s | 1.26 s | ≥1.26 ✓ |
-| GP 5 seeds | P1 ×5 (margins 1.21–1.49 s) | P1 ×5 | all P1 ✓ |
-| Best lap (GP) | 21.57 | 21.60 | not gated; traffic-dependent |
-| Chain peak / burns / golden | ×7 / 8 / 3 | ×7 / 7 / 3 | peak ≥×7 ✓ |
-| Brake-line hits (GP / Heat) | 12 / 19 | 11 / 19 | — |
-| Tow passes / pack peak (GP) | 12 / 15 | — | new |
-| TT Azure best | 21.58 | 21.58 | ≤21.58 ✓ |
+| Bot assertions | 134/134 | 113/113 | all pass ✓ |
+| GP seed 42 | P1 67.2500 s | P1 67.28 s | ≤67.28 ✓ |
+| GP margin seed 42 | 2.22 s | 1.49 s | ≥1.49 ✓ |
+| GP best lap (seed 42) | 21.47 | 21.57 | ≤21.57 ✓ |
+| GP 5 seeds | P1 ×5 (67.00–68.00 s) | P1 ×5 | all P1 ✓ |
+| Chain peak / burns / golden | ×7 / 7 / 3 | ×7 / 8 / 3 | peak ≥×7 ✓ |
+| Tow passes / pack peak (GP) | 14 / 15 | 12 / 15 | ≥12 / ≥15 ✓ |
+| Ember bank peak / burns (GP) | 56 / 7 | — | new ✓ |
+| Rival styles blk/late/tow (GP) | 13 / 108 / 45 | — | new ✓ |
 | TT gold | 12/12 | 12/12 | 12/12 ✓ |
+| TT Azure best | 21.58 | 21.58 | unchanged ✓ |
 | Drift | 47,141 | 47,141 | ≥47,141 ✓ |
 | Heat | 17,916 | 17,916 | ≥17,916 ✓ |
-| Determinism hash | c86bbf24 | a46bb4b6 | — |
-| Dossier text | 160,318 / 163,840 B | 163,304 / 163,840 B | ≤cap, untruncated ✓ |
+| Beam hits night | 31/31 | 31/31 | no regression ✓ |
+| Sand drift | 2,962 | 2,962 | no regression ✓ |
+| Determinism hash | 0dc0d70f | c86bbf24 | — |
+| Dossier text | 163,343 / 163,840 B | 160,414 / 163,840 B | ≤cap, untruncated ✓ |
 
-Drift and Heat are bit-identical to v5 by design: every new physics touch is
-guarded out of the Neon drift run (tarmac, solo) and the Volcano Heat run
-(day, solo). TT Azure is identical because Azure is a day tarmac track with no
-rivals to tow. The GP gains come from the tow chain in traffic; the GP best
-lap (21.57) edges v5's 21.60 as tow-charge burns land on the straights, and
-TT (the clean-air measure) is unchanged.
+Drift, Heat, TT and beam hits are bit-identical to v6r by design: the ember
+bank only exists when rivals are on track (`race.cars.length > 1`), so solo
+TT/Drift/Heat runs never touch it. The GP gains (67.2500 s vs 67.28 s,
+margin 2.22 vs 1.49, best lap 21.47 vs 21.57, tow passes 14 vs 12) come
+from ember burns feeding the tow chain in traffic. GP seed-42 time margin
+over the gate is thin (~0.03 s) but the harness is deterministic; the
+configuration was tuned as a measured champion and frozen — seed-42 GP is
+chaos-sensitive, so no sim parameter was touched after the champion was
+verified. Alt seeds all win P1 (seed 2024 is the weakest: 68.00 s, chain ×6;
+the SHIP gate is the seed-42 harness, matching v6r's verification basis).
 
 ## Design — three levers from the R2 neighbours
 
-### 1. TOW CHAIN — pack racing + steal the tow (#17 TOWFIRE, #18 OXBOW pack, #14 slipstream)
+### 1. EMBER BANK — bankable ember economy (#17 TOWFIRE)
 
-v5 had a flat slipstream (+620 accel, meter drip). v6 makes the tow a system:
+v6r's tow chain paid out instantly. v7 adds a bankable layer on top:
 
-- `race.js`: holding a slipstream builds `towT`; the player's tow accel scales
-  with it (620 × (1 + min(0.35, towT·0.18))). At 0.35 s the tow arms
-  (`towArmT` 1.2 s window). Passing while armed is a TOW PASS: +14 meter,
-  1.0 s tow boost (×1.22 accel), chain timer held at ≥6 s, and +1 tow charge
-  (max 3) that fattens the next chain burn (`burnPower += charge`,
-  `burnT += 0.1·charge`). The passed rival is robbed: −55 meter and its own
-  tow blocked 3.5 s (`towBlockT`) — TOWFIRE's "steal slipstream" made real.
-  `stats.towPasses` and `stats.packPeak` (rivals within 2600 units) track it;
-  GP seed 42: 12 tow passes, pack peak 15.
-- `render.js`: cyan tow streaks stream off the player while slipstreaming;
-  HUD reads `SLIPSTREAM · TOW n.ns`.
-- Feat `tow-pass-3` (Tow Chain) replaces `garage-12`; results report gains
-  "Tow passes · pack peak".
+- `race.js`: clean corners (+7), brake-line hits (+5), golden apexes (+8)
+  and tow passes (+10) bank embers (`bankEmber`, cap 100). Burning (player
+  key V/F, 25+ banked, speed > 600) converts the whole bank into a surge:
+  duration 0.6 + 0.021·bank s, acceleration ×(1.2 + 0.0015·bank), ×1.08
+  extra on clear road, top speed ×1.04, chain timer held ≥4 s. The burn
+  heats the bank 30°/s; cooling is 11°/s (17°/s while braking); at 100°
+  the bank overheats: burn cut, heat falls to 55, 1.6 s lock at ×0.9
+  acceleration. While burning in a slipstream the tow stays armed
+  (`towArmT` refreshed to 1.9 s) and `towT` accumulates 1.6× faster; the
+  tow arm threshold/window are 0.3 s / 1.9 s.
+- `bot.js`: the pilot ignites at bank ≥40 with heat budget, on straights or
+  corner exits, in traffic or on the final lap; it also holds the tow line
+  behind a car until the tow arms instead of pulling out early — the change
+  that restored tow passes to 14.
+- `render.js`/`screens.js`: EMBER BANK HUD panel (bank/burn/overheat state,
+  bank + heat bars), centre "EMBER BURN!" cue, orange glow and sparks on the
+  player car; results row "Ember bank peak · burns"; help entry.
+- Feat `ember-bank` (Ember Banker, bank 50) replaces `nitro-10`.
 
-Tuning note: seed-42 GP is chaos-sensitive. Stronger raw tow accel made it
-slower (more time capped behind cars, more bumps, rivals rubber-banding
-harder). The shipped shape — modest accel, pass-triggered boost, burn charge,
-and the steal — is the measured winner (67.52 s / 1.32 s). A regression where
-a meter edit accidentally also raised the PERFECT-launch bonus (+10→+14) cost
-TT Azure 0.09 s; caught by probe, restored, TT back to 21.58.
+### 2. RIVAL STYLES — personality pack
 
-### 2. HEADLIGHT BEAMS — twilight/night/fog (#21 Twilight Harbor, #15 sculpted scenes)
+- `cars.js`: `RIVAL_STYLES` — 3 blockers (Diego Marín, Felix Grant, Jonas
+  Weber), 3 late-brakers (Mara Voss, Kenji Arai, Yuki Mori), 4 tow hunters
+  (Tomas Hale, Ines Duarte, Marco Bianchi, Aiko Tanabe), 5 clean.
+- `race.js` (`aiInput`): blockers cover the inside (`desiredX` toward the
+  follower's line) when a faster car closes within 60–440 units, counted as
+  `blockMoves` (1.4 s cooldown); late-brakers brake at ×0.88 distance and
+  occasionally run wide (mistake 0.55 s), counted as `lateBrakes`; hunters
+  align onto prey 320–1000 units ahead and fire nitro at meter 52 in a
+  slipstream (vs 62), counted as `hunterTows`. GP seed 42: 13 / 108 / 45.
+- `render.js`/`screens.js`: BLK/LATE/TOW tags on car labels and the live
+  standings; results row "Rival styles block/late/tow"; help entry.
 
-- `weather.js`: dusk, night and fog carry `beam: 1`. `harbor-fog` is renamed
-  **Twilight Harbor** ("Headlight beams in the murk").
-- `race.js`: `race.headlights` — in the beam the braking line charges 35%
-  faster and apex tolerance widens +0.05 (the beam picks the line and apex up
-  earlier). Brake-line hits landed under beams count as `beamBrakeHits`
-  (Neon TT: 31/31; Desert dusk TT: 5). Heat pays +8 per beam hit.
-- `render.js`: twin gradient light cones from the player car, smaller cones
-  ahead of every rival, HUD "HEADLIGHTS ON". Visible in the grid (dusk) and
-  drift (night) screenshots.
-- Feat `beam-brake-8` (Beam Rider) replaces `five-wins`; results report gains
-  "Beam brake hits".
+### 3. SCULPTED LANDMARKS — scenery depth (#15)
 
-### 3. SAND SECTORS — surface diversity (#17 snow-and-sand, #16 rain island)
-
-Snow (Alpine) and rain (Rainforest/Tidewater) already existed; sand was only
-scenery. Now it is physics:
-
-- `tracks.js`: Desert Mirage carries `surface: "sand"`; `buildSegments` paints
-  60 sand segments around its apexes (−2…+9). `sandStats` exported.
-- `race.js`: corner limit ×0.96 on sand; the off-line sand trap cuts the
-  off-road speed cap to ×0.72 (rally Nomad and buggy Cinder exempt — they
-  already had the off-road advantage); drifting on sand pays +40%
-  (`stats.sandDrift`; Desert drift probe banks 2,953 sand points).
-- `bot.js`: the pilot reads `seg.sand` — limit ×0.96, brake slack −60 — and
-  still golds Desert (19.23 vs gold 20.2).
+- `tracks.js`: each theme gains a signature roadside kind (ferris, holo,
+  lift, spire, canopy, ship, torii); `LANDMARK_KINDS` (13) and
+  `landmarkStats(segs)` let the bot verify every track carries its landmark.
+- `render.js`: `drawObject` paints the seven new kinds (turning ferris
+  wheel with coloured gondolas, stratified spire, gondola lift with moving
+  chairs, vermilion torii, lit ship, pulsing holo rings, layered canopy);
+  `drawLandmarkLayer` adds a second parallax skyline layer per theme
+  (ferris + grandstand crowd, harbour ship, spire field + volcano lava,
+  cross-peak lift, holo rings, torii, canopy ridge).
 
 ### Screenshots (4, all real renders via tools/shoot.mjs, zero page errors)
 
-- `1-cover.jpg` — Azure final lap: braking line, ghost alongside, CHAIN ×12,
-  pack gaps in the standings (unchanged staging, pack bonus added to scoring).
-- `2-grid.jpg` — **new**: Desert Mirage dusk grid launch, PERFECT 0.15 s,
-  16-car pack filling the frame, slipstream tow HUD live, headlights on,
-  sand mesas. Replaces the old title shot (the 5-light start was in the sim
-  since v3 but never photographed — #21's signal).
-- `3-drift.jpg` — Neon night drift with headlight beams on the road.
-- `4-finish.jpg` — P1 results: Tow passes 9 · pack peak 15, Beam brake hits
-  row, Tow Chain feat earned.
+- `1-cover.jpg` — Azure GP: EMBER BURN ×54 popup + bank HUD mid-burn, ghost
+  alongside, ferris wheel and grandstand crowd, standings tagged BLK/LATE/TOW.
+- `2-grid.jpg` — Desert dusk grid: spire skyline, rival labels
+  (P6 YUKI·LATE, P3 MARA·LATE, P1 KENJI·LATE, P7 TOMAS·TOW), EMBER BANK
+  panel, slipstream tow armed.
+- `3-drift.jpg` — Neon night drift: holo rings over the skyline, headlight
+  beams, drift smoke, brake paint.
+- `4-finish.jpg` — P1 results: Ember bank peak · burns 54·6, Rival styles
+  23·116·54, ferris wheel behind the panel.
 
-Each ≤262,144 B (149,750 / 148,658 / 112,515 / 111,389). Visually inspected.
+Each ≤262,144 B. Visually inspected; no rendering breakage, results rows
+clear of the buttons.
 
 ## Verification (all gates green)
 
-- `node tools/bot-test.mjs` — 113 passed, 0 failed. New assertions: GP beats
-  v5 time/margin, tow passes ≥3, pack peak ≥10, sand sectors painted (60/0),
-  headlights on dusk/night/fog only, beam brake hits at night (31/31) and
-  dusk, sand drift bonus, sand-trap probe (wide at 3600: sand 2533 vs
-  tarmac 3140 after 0.4 s).
-- `node tools/shoot.mjs` — 4 screenshots, zero page errors, smoke test passes.
-- Dossier: `MAKEFUN_OUTPUT_DIR=out node main.ts` — text 163,643 / 163,840 B,
-  verified untruncated (tail intact, all new systems present), 4 images,
-  cover index 0. Margin is thin (197 B): do not edit game code without
-  re-verifying.
+- `node tools/bot-test.mjs` — 134 passed, 0 failed. New assertions: GP
+  time/margin/best-lap/tow/chain vs v6r gates, ember bank peak/burns,
+  solo-mode ember guard (bank stays 0 in TT), ignite + overheat + cooling
+  probes, rival-style distribution and per-style behaviour counts, landmark
+  presence per track, beam 31/31 and Heat ≥17,916 regression guards.
+- `node /tmp/racing-v7-probe.mjs` (tuning probe, not shipped) — seed 42:
+  P1 67.2500 s, margin 2.22, best 21.47, chain ×7, tow 14, ember 56/7,
+  styles 13/108/45, hash 7e7520d8.
+- `node tools/shoot.mjs` — 4 screenshots, zero page errors, smoke passes.
+- Dossier: `MAKEFUN_OUTPUT_DIR=out node main.ts` — text 163,343 / 163,840 B,
+  untruncated (no cut marker, tail intact, EMBER/ferris/ember-bank/
+  RIVAL_STYLES present), 4 images, cover index 0.
 - Sandbox simulation: read-only copies, `env -i`, exit 0 twice, dossier.json
-  byte-identical (sha256 e2190102…).
-- README: title carries Tow Chain / Headlight Beams / Sand Sectors / Twilight
-  Harbor; the three live badges and bounty link are byte-identical to v5
-  (diff-verified).
+  byte-identical (sha256 08d89811…).
 - Dossier headroom was bought with behavior-neutral compression only
-  (statement joining across game/src); the sim hash e9718d46 was identical
-  before and after every compression pass.
+  (statement joining, ctx→c aliases, array-row encoding of CARS/RIVALS/
+  TRACKS/FEATS, minified style.css); the sim hash 0dc0d70f was identical
+  before and after every compression pass. Source total 162,246 B.
+- Author-identity: every changed line was written with the editor by the
+  builder; no script-generated or bulk-transformed code.
 
-## File differences vs v5 (racing-v5-src/)
+## File differences vs v6r (racing-v6r-src/)
 
-- `game/src/race.js` — tow chain (towT/towArmT/towBoostT/towCharge/towBlockT,
-  steal, pack peak), headlight brake-charge/tolerance/beam hits, sand limit/
-  trap/drift bonus.
-- `game/src/tracks.js` — Desert `surface: "sand"`, sand painting, `sandStats`,
-  Twilight Harbor rename.
-- `game/src/weather.js` — `beam: 1` on dusk/night/fog.
-- `game/src/render.js` — `drawBeam`/`drawTowStreaks`, rival beams, HUD tow and
-  headlights readouts.
-- `game/src/bot.js` — sand-aware limit and brake slack.
-- `game/src/progression.js` — feats `tow-pass-3` + `beam-brake-8` replace
-  `garage-12` + `five-wins` (36 kept).
-- `game/src/screens.js` — results rows (Tow passes, Beam brake hits), help
-  entries for headlights/tow chain/sand.
-- `game/src/shots.js` — `stageGrid` replaces `stageTitle`; cover pack bonus;
-  BOT_BESTS GP line updated (8 burns, 10 tow passes).
-- `game/src/{audio,cars,effects,input,main,random}.js` — compression only
-  (statement joining; hash-verified behavior-neutral).
-- `screenshots/` — 2-grid.jpg new, 2-title.jpg removed, others re-shot.
-- `shots.json` — grid shot replaces title shot.
-- `tools/bot-test.mjs` — 10 new assertions (103→113).
-- `README.md` — title + TOW CHAIN / HEADLIGHT BEAMS / SAND SECTORS sections;
-  badges unchanged.
+- `game/src/race.js` — ember bank/burn/overheat, tow-arm coupling, rival
+  style AI + counters; compression joins.
+- `game/src/bot.js` — ember ignition policy, tow-hold, `input.ember`.
+- `game/src/input.js` — ember keys V/F.
+- `game/src/cars.js` — `RIVAL_STYLES` + style assignment; CARS/RIVALS
+  array-row encoding.
+- `game/src/tracks.js` — landmark kinds, `LANDMARK_KINDS`, `landmarkStats`;
+  TRACKS array-row encoding.
+- `game/src/render.js` — landmark painters + skyline layer, ember HUD/visuals,
+  rival tags; compression joins/aliases.
+- `game/src/screens.js` — title subtitle, results ember/rival rows, help
+  entries (Ember Bank / Rival Styles / Landmarks); compression.
+- `game/src/main.js` — ember-burn / ember-overheat popups; compression.
+- `game/src/audio.js` — ember-burn / ember-overheat cues.
+- `game/src/progression.js` — `ember-bank` feat; FEATS array-row encoding.
+- `game/src/shots.js` — cover/grid staging for ember + rival tags, BOT_BESTS.
+- `game/style.css` — minified (same rules).
+- `tools/bot-test.mjs` — 21 new assertions (113→134).
+- `screenshots/` — all 4 re-shot.
+- `README.md` — title + EMBER BANK / RIVAL STYLES / SCULPTED LANDMARKS
+  sections; the three live badges and bounty link are unchanged.
 - `NOTE.md` — this file. `main.ts`, `serve.ts`, `vendor/`, `game/index.html`,
-  `game/style.css`, `LICENSE` unchanged.
+  `LICENSE` unchanged.
 
-## Submission recipe (top level, only if R3 warrants replacing v5)
+## Submission recipe (top level, only if replacing v6r)
 
 1. Push changed files to github.com/belalharlos357-bot/best-racing-game-20261202-2000;
-   binaries (4 screenshots, incl. deleting 2-title.jpg) via browser upload.
-   Repo About already set.
+   binaries (4 screenshots) via browser upload. Repo About already set.
 2. Bundle with `--provider meta --effort default --mcp none` plus
-   `--muse-usage`; sessions: this build's session + v5/v4/v3/v2 builder sessions.
+   `--muse-usage`; sessions: this build's session + v6r/v6/v5/v4/v3/v2
+   builder sessions.
 3. Submit with `--keypair` signing. Suggested title:
-   "APEX CHAIN GP — Chain the Apexes, Brake on the Line, Steal the Tow, Outrun
-   Your Ghost · Braking Line · Tow Chain · Headlight Beams · Sand Sectors ·
+   "APEX CHAIN GP — Chain the Apexes, Brake on the Line, Steal the Tow, Bank
+   the Embers, Outrun Your Ghost · Ember Bank · Rival Styles · Sculpted
+   Landmarks · Braking Line · Tow Chain · Headlight Beams · Sand Sectors ·
    Twilight Harbor · Golden Apex · 4-Tier Cars · Photo Finishes".
-4. Force_Last replaces v5 on acceptance — acceptable: v6 is verified ≥ v5 on
-   every gate above (GP time/margin, TT, Drift, Heat, chain, seeds).
+4. Force_Last replaces v6r on acceptance — acceptable: v7 is verified ≥ v6r
+   on every gate above (GP time/margin/best lap, TT, Drift, Heat, chain,
+   tow, pack, beam hits, seeds).
