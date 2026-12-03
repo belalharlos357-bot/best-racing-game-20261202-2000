@@ -2,7 +2,7 @@
 // asserts the design's promises, including the heat systems.
 // Run: node tools/bot-test.mjs [--laps]
 
-import { TRACKS, trackById, totalCorners, buildSegments, brakingLineStats, brakePointAhead } from "../game/src/tracks.js";
+import { TRACKS, trackById, totalCorners, buildSegments, brakingLineStats, brakePointAhead, sandStats } from "../game/src/tracks.js";
 import { brakePaintFor } from "../game/src/render.js";
 import { CARS, RIVALS, GRID_SIZE, TIERS, tierById } from "../game/src/cars.js";
 import { WEATHERS } from "../game/src/weather.js";
@@ -146,6 +146,31 @@ for (const seed of [1, 7, 123, 2024]) {
 }
 check("Ghost delta bends with chain", gp.chainDeltaSeen === true, "chainDelta tracked live");
 check("GP pack stays tight", spread < 12, "P1-P16 spread " + spread.toFixed(1) + "s");
+check("GP beats v5 time", gpResult.time <= 67.8, gpResult.time.toFixed(2) + "s vs v5 67.78s");
+check("GP margin beats v5", gpResult.marginSeconds >= 1.26, "margin " + gpResult.marginSeconds.toFixed(2) + "s vs v5 1.26s");
+check("Tow passes land", gpResult.stats.towPasses >= 3, gpResult.stats.towPasses + " tow passes (slipstream held, then pass)");
+check("Pack peak dense", gpResult.stats.packPeak >= 10, gpResult.stats.packPeak + " rivals within 2600 units at peak");
+check("Sand sectors painted", sandStats(buildSegments(trackById("desert-mirage"))).sand >= 30 && sandStats(buildSegments(trackById("azure-coast"))).sand === 0, sandStats(buildSegments(trackById("desert-mirage"))).sand + " sand segments on Desert Mirage, none on Azure");
+check("Headlights on dusk/night/fog only", ["dusk", "night", "fog"].every((id) => WEATHERS.find((w) => w.id === id).beam === 1) && ["day", "rain", "snow"].every((id) => !WEATHERS.find((w) => w.id === id).beam), "beam weathers: dusk/night/fog");
+{
+ const nightTT = timeTrial("neon-district", "night");
+ check("Beam brake hits land at night", nightTT.result.stats.beamBrakeHits >= 3 && nightTT.result.stats.beamBrakeHits === nightTT.result.stats.brakeLineHits, nightTT.result.stats.beamBrakeHits + " beam hits of " + nightTT.result.stats.brakeLineHits + " brake-line hits");
+ const duskTT = timeTrial("desert-mirage", "dusk");
+ check("Beam brake hits land at dusk", duskTT.result.stats.beamBrakeHits >= 1, duskTT.result.stats.beamBrakeHits + " beam hits on the sand at dusk");
+ const sandDrift = runRace({ trackId: "desert-mirage", weatherId: "dusk", mode: "drift", carId: "sable", seed: 42 });
+ check("Sand drift pays bonus", sandDrift.race.stats.sandDrift > 1000, Math.round(sandDrift.race.stats.sandDrift) + " sand-drift points banked at +40%");
+ const trapProbe = (trackId, weatherId) => {
+  const r = createRace({ trackId, weatherId, mode: "tt", carId: "kestrel", seed: 42 });
+  r.phase = "racing";
+  const seg = r.segments.find((s) => s.sand) || r.segments[40];
+  r.player.speed = 3600;
+  for (let i = 0; i < 24; i++) { r.player.progress = seg.index * 200 + 100; r.player.x = 1.25; stepRace(r, { steer: 0, throttle: false, brake: false, drift: false, nitro: false, burn: false }); }
+  return r.player.speed;
+ };
+ const sandSpeed = trapProbe("desert-mirage", "dusk");
+ const tarmacSpeed = trapProbe("azure-coast", "day");
+ check("Sand trap drags wide cars", sandSpeed < tarmacSpeed - 300, "wide at 3600 for 0.4s: sand " + Math.round(sandSpeed) + " vs tarmac " + Math.round(tarmacSpeed));
+}
 
 // Jump start is punished, not rewarded.
 const jumpRace = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: 42 });
