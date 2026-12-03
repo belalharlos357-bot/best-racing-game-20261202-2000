@@ -30,6 +30,8 @@ export function playEvent(audio, type) { if (!audio.ctx || audio.muted) return; 
   case "countdown": beep(audio, 440, 0.12, "square", 0.14); break;
   case "nitro": beep(audio, 300, 0.35, "sawtooth", 0.12, 700); break;
   case "brake-boost": beep(audio, 520, 0.18, "sawtooth", 0.12, 260); break;
+  case "ember-burn": beep(audio, 240, 0.4, "sawtooth", 0.13, 900); break;
+  case "ember-overheat": beep(audio, 160, 0.35, "square", 0.16, -90); break;
   case "apex": beep(audio, 1180, 0.08, "sine", 0.14); break;
   case "bump": beep(audio, 120, 0.15, "triangle", 0.22, -60); break;
   case "scrape": beep(audio, 1900, 0.06, "sawtooth", 0.05, -800); break;

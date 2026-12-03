@@ -1,49 +1,28 @@
-import { makeRng, clamp } from "./random.js"; export const SEGMENT_LENGTH = 200; export const RUMBLE_LENGTH = 3; export const TRACKS = [
- { id: "azure-coast", name: "Azure Coast GP", place: "Littoral Bay", theme: "coast", weather: "day", laps: 3, difficulty: 2,
-  gold: 23.1, silver: 24.9, bronze: 27.1, blurb: "Flowing esses.",
-  sections: [[0,0,66],[2,1,84],[0,0,52],[-3,0,80],[0,-1,56],[4,1,76],[0,0,64],[-2,1,70],[0,0,52],[3,-1,80],[0,0,56],[-4,0,66],[1,0,64],[0,0,76]] },
- { id: "neon-district", name: "Neon District", place: "Kaito City Nights", theme: "neon", weather: "night", laps: 3, difficulty: 4,
-  gold: 25.1, silver: 26.9, bronze: 29.1, blurb: "Neon ninety-degree corners.",
-  sections: [[0,0,56],[5,0,52],[0,0,38],[-5,0,52],[0,0,42],[3,0,66],[-3,0,66],[0,0,38],[5,0,48],[0,0,38],[-4,0,56],[4,0,56],[0,0,46],[-2,0,56],[2,0,56],[0,0,60]] },
- { id: "alpine-pass", name: "Alpine Pass", place: "Col Verano", theme: "alpine", weather: "snow", laps: 3, difficulty: 5,
-  gold: 26.6, silver: 28.4, bronze: 30.6, blurb: "Hairpins on ice.",
-  sections: [[0,2,56],[3,2,66],[0,1,42],[-5,1,56],[0,0,38],[5,-1,56],[0,-2,46],[-3,-2,70],[0,-1,42],[4,1,60],[-4,2,60],[0,1,46],[2,0,66],[0,0,66]] },
- { id: "desert-mirage", name: "Desert Mirage", place: "Sable Flats", theme: "desert", weather: "dusk", surface: "sand", laps: 3, difficulty: 3,
-  gold: 20.2, silver: 22.0, bronze: 24.2, blurb: "Sand sectors at dusk.",
-  sections: [[0,0,104],[1,1,66],[0,0,84],[-2,2,66],[0,3,56],[3,-2,66],[0,0,104],[-1,0,66],[0,1,56],[2,-1,66],[0,0,84],[-3,0,60],[0,0,88]] },
- { id: "rainforest-loop", name: "Rainforest Loop", place: "Verdant Basin", theme: "jungle", weather: "rain", laps: 3, difficulty: 4,
-  gold: 23.9, silver: 25.7, bronze: 27.9, blurb: "Wet linked corners.",
-  sections: [[0,0,52],[3,1,66],[-2,0,56],[4,0,56],[0,-1,42],[-4,0,60],[2,1,66],[0,0,42],[-3,-1,66],[5,0,52],[0,0,46],[-2,1,60],[3,0,60],[0,0,56]] },
- { id: "harbor-fog", name: "Twilight Harbor", place: "Port Sable Docks", theme: "harbor", weather: "fog", laps: 3, difficulty: 4,
-  gold: 23.0, silver: 24.8, bronze: 27.0, blurb: "Headlight beams in the murk.",
-  sections: [[0,0,60],[4,0,56],[0,0,46],[-3,1,70],[0,0,52],[2,0,66],[-5,0,52],[0,-1,46],[3,0,70],[0,0,52],[-2,0,66],[4,1,56],[0,0,56],[-1,0,60]] },
- { id: "canyon-sprint", name: "Canyon Sprint", place: "Redwall Gorge", theme: "canyon", weather: "day", laps: 3, difficulty: 3,
-  gold: 22.9, silver: 24.7, bronze: 26.9, blurb: "Red-rock chicanes.",
-  sections: [[0,1,56],[2,2,66],[-4,1,52],[4,0,52],[0,-1,42],[-3,-2,66],[0,-3,52],[3,-1,66],[0,0,46],[-2,1,66],[5,1,52],[0,0,52],[-4,0,56],[1,0,56],[0,0,60]] },
- { id: "aurora-finale", name: "Aurora Finale", place: "Northlight Icefield", theme: "aurora", weather: "night", laps: 3, difficulty: 5,
-  gold: 26.3, silver: 28.1, bronze: 30.3, blurb: "The fastest lap.",
-  sections: [[0,0,70],[3,1,70],[0,0,52],[-4,1,66],[0,0,46],[5,0,60],[-2,-1,66],[0,0,52],[4,2,66],[-5,0,56],[0,-1,46],[2,0,70],[0,0,56],[-3,1,60],[0,0,66]] },
- { id: "sakura-sprint", name: "Sakura Sprint", place: "Hanami Riverside", theme: "sakura", weather: "dusk", laps: 3, difficulty: 3,
-  gold: 21.8, silver: 23.6, bronze: 25.8, blurb: "Riverside sweepers.",
-  sections: [[0,0,58],[3,1,72],[0,0,44],[-2,0,62],[4,0,58],[0,-1,48],[-4,1,62],[2,0,58],[0,0,44],[5,0,52],[-3,0,60],[0,1,52],[2,-1,58],[0,0,62]] },
- { id: "volcano-ridge", name: "Volcano Ridge", place: "Mount Cinder", theme: "volcano", weather: "day", laps: 3, difficulty: 5,
-  gold: 23.4, silver: 25.2, bronze: 27.4, blurb: "Ash switchbacks.",
-  sections: [[0,2,54],[4,2,58],[0,1,40],[-5,1,54],[0,0,38],[5,0,54],[-2,-2,60],[0,-1,44],[3,1,58],[-4,2,56],[0,1,42],[5,-1,52],[-3,0,58],[0,0,58]] },
- { id: "old-town-gp", name: "Old Town GP", place: "Vieux Port", theme: "oldtown", weather: "day", laps: 3, difficulty: 4,
-  gold: 20.1, silver: 21.9, bronze: 24.1, blurb: "Cobbles and café corners.",
-  sections: [[0,0,48],[4,0,48],[0,0,36],[-4,0,48],[2,0,52],[-2,0,52],[5,0,44],[0,0,36],[-5,0,46],[3,0,52],[0,0,40],[-3,0,50],[4,0,46],[0,0,54]] },
- { id: "tidewater-loop", name: "Tidewater Loop", place: "Estuary Flats", theme: "tide", weather: "rain", laps: 3, difficulty: 3,
-  gold: 21.9, silver: 23.7, bronze: 25.9, blurb: "Salt spray, standing water.",
-  sections: [[0,0,62],[2,0,74],[0,0,50],[-3,1,68],[0,0,48],[4,0,64],[-2,0,66],[0,-1,50],[3,1,64],[0,0,50],[-4,0,60],[2,0,62],[0,0,68]] },
-]; export function trackById(id) { for (const t of TRACKS) if (t.id === id) return t; return TRACKS[0]; }
-const THEME_OBJECTS = { coast: ["palm", "palm", "sign", "grandstand", "lighthouse", "rock"],
- neon: ["tower", "neon-sign", "tower", "neon-sign", "billboard", "lamp"], alpine: ["pine", "pine", "chalet", "rock", "sign", "pine"],
- desert: ["cactus", "mesa", "cactus", "rock", "sign", "dune"], jungle: ["broadleaf", "broadleaf", "vine-post", "waterfall", "sign", "broadleaf"],
- harbor: ["crane", "container", "crane", "lamp", "container", "lighthouse"], canyon: ["rock", "arch", "rock", "cactus", "sign", "mesa"],
- aurora: ["pine", "ice-spike", "pine", "sign", "ice-spike", "lamp"],
- sakura: ["broadleaf", "sign", "broadleaf", "lamp", "grandstand", "broadleaf"], volcano: ["rock", "mesa", "rock", "sign", "cactus", "arch"],
- oldtown: ["tower", "lamp", "billboard", "sign", "lamp", "tower"], tide: ["lighthouse", "palm", "sign", "rock", "lamp", "grandstand"],
-}; export const THEME_GROUND = { coast: ["#57a85a", "#4f9c52"], neon: ["#232838", "#1e2434"],
+import { makeRng, clamp } from "./random.js"; export const SEGMENT_LENGTH = 200; export const RUMBLE_LENGTH = 3;
+// Track rows: id, name, place, theme, weather, laps, difficulty, gold, silver, bronze, blurb, sections, surface.
+export const TRACKS = [
+ ["azure-coast", "Azure Coast GP", "Littoral Bay", "coast", "day", 3, 2, 23.1, 24.9, 27.1, "Flowing esses.", [[0,0,66],[2,1,84],[0,0,52],[-3,0,80],[0,-1,56],[4,1,76],[0,0,64],[-2,1,70],[0,0,52],[3,-1,80],[0,0,56],[-4,0,66],[1,0,64],[0,0,76]]],
+ ["neon-district", "Neon District", "Kaito City Nights", "neon", "night", 3, 4, 25.1, 26.9, 29.1, "Neon ninety-degree corners.", [[0,0,56],[5,0,52],[0,0,38],[-5,0,52],[0,0,42],[3,0,66],[-3,0,66],[0,0,38],[5,0,48],[0,0,38],[-4,0,56],[4,0,56],[0,0,46],[-2,0,56],[2,0,56],[0,0,60]]],
+ ["alpine-pass", "Alpine Pass", "Col Verano", "alpine", "snow", 3, 5, 26.6, 28.4, 30.6, "Hairpins on ice.", [[0,2,56],[3,2,66],[0,1,42],[-5,1,56],[0,0,38],[5,-1,56],[0,-2,46],[-3,-2,70],[0,-1,42],[4,1,60],[-4,2,60],[0,1,46],[2,0,66],[0,0,66]]],
+ ["desert-mirage", "Desert Mirage", "Sable Flats", "desert", "dusk", 3, 3, 20.2, 22.0, 24.2, "Sand sectors at dusk.", [[0,0,104],[1,1,66],[0,0,84],[-2,2,66],[0,3,56],[3,-2,66],[0,0,104],[-1,0,66],[0,1,56],[2,-1,66],[0,0,84],[-3,0,60],[0,0,88]], "sand"],
+ ["rainforest-loop", "Rainforest Loop", "Verdant Basin", "jungle", "rain", 3, 4, 23.9, 25.7, 27.9, "Wet linked corners.", [[0,0,52],[3,1,66],[-2,0,56],[4,0,56],[0,-1,42],[-4,0,60],[2,1,66],[0,0,42],[-3,-1,66],[5,0,52],[0,0,46],[-2,1,60],[3,0,60],[0,0,56]]],
+ ["harbor-fog", "Twilight Harbor", "Port Sable Docks", "harbor", "fog", 3, 4, 23.0, 24.8, 27.0, "Headlight beams in the murk.", [[0,0,60],[4,0,56],[0,0,46],[-3,1,70],[0,0,52],[2,0,66],[-5,0,52],[0,-1,46],[3,0,70],[0,0,52],[-2,0,66],[4,1,56],[0,0,56],[-1,0,60]]],
+ ["canyon-sprint", "Canyon Sprint", "Redwall Gorge", "canyon", "day", 3, 3, 22.9, 24.7, 26.9, "Red-rock chicanes.", [[0,1,56],[2,2,66],[-4,1,52],[4,0,52],[0,-1,42],[-3,-2,66],[0,-3,52],[3,-1,66],[0,0,46],[-2,1,66],[5,1,52],[0,0,52],[-4,0,56],[1,0,56],[0,0,60]]],
+ ["aurora-finale", "Aurora Finale", "Northlight Icefield", "aurora", "night", 3, 5, 26.3, 28.1, 30.3, "The fastest lap.", [[0,0,70],[3,1,70],[0,0,52],[-4,1,66],[0,0,46],[5,0,60],[-2,-1,66],[0,0,52],[4,2,66],[-5,0,56],[0,-1,46],[2,0,70],[0,0,56],[-3,1,60],[0,0,66]]],
+ ["sakura-sprint", "Sakura Sprint", "Hanami Riverside", "sakura", "dusk", 3, 3, 21.8, 23.6, 25.8, "Riverside sweepers.", [[0,0,58],[3,1,72],[0,0,44],[-2,0,62],[4,0,58],[0,-1,48],[-4,1,62],[2,0,58],[0,0,44],[5,0,52],[-3,0,60],[0,1,52],[2,-1,58],[0,0,62]]],
+ ["volcano-ridge", "Volcano Ridge", "Mount Cinder", "volcano", "day", 3, 5, 23.4, 25.2, 27.4, "Ash switchbacks.", [[0,2,54],[4,2,58],[0,1,40],[-5,1,54],[0,0,38],[5,0,54],[-2,-2,60],[0,-1,44],[3,1,58],[-4,2,56],[0,1,42],[5,-1,52],[-3,0,58],[0,0,58]]],
+ ["old-town-gp", "Old Town GP", "Vieux Port", "oldtown", "day", 3, 4, 20.1, 21.9, 24.1, "Cobbles and café corners.", [[0,0,48],[4,0,48],[0,0,36],[-4,0,48],[2,0,52],[-2,0,52],[5,0,44],[0,0,36],[-5,0,46],[3,0,52],[0,0,40],[-3,0,50],[4,0,46],[0,0,54]]],
+ ["tidewater-loop", "Tidewater Loop", "Estuary Flats", "tide", "rain", 3, 3, 21.9, 23.7, 25.9, "Salt spray, standing water.", [[0,0,62],[2,0,74],[0,0,50],[-3,1,68],[0,0,48],[4,0,64],[-2,0,66],[0,-1,50],[3,1,64],[0,0,50],[-4,0,60],[2,0,62],[0,0,68]]],
+].map(([id, name, place, theme, weather, laps, difficulty, gold, silver, bronze, blurb, sections, surface]) => ({ id, name, place, theme, weather, laps, difficulty, gold, silver, bronze, blurb, sections, surface })); export function trackById(id) { for (const t of TRACKS) if (t.id === id) return t; return TRACKS[0]; }
+const THEME_OBJECTS = { coast: ["palm", "palm", "sign", "grandstand", "lighthouse", "rock", "ferris"],
+ neon: ["tower", "neon-sign", "tower", "neon-sign", "billboard", "lamp", "holo"], alpine: ["pine", "pine", "chalet", "rock", "sign", "pine", "lift"],
+ desert: ["cactus", "mesa", "cactus", "rock", "sign", "dune", "spire"], jungle: ["broadleaf", "broadleaf", "vine-post", "waterfall", "sign", "broadleaf", "canopy"],
+ harbor: ["crane", "container", "crane", "lamp", "container", "lighthouse", "ship"], canyon: ["rock", "arch", "rock", "cactus", "sign", "mesa", "spire"],
+ aurora: ["pine", "ice-spike", "pine", "sign", "ice-spike", "lamp", "lift"],
+ sakura: ["broadleaf", "sign", "broadleaf", "lamp", "grandstand", "broadleaf", "torii"], volcano: ["rock", "mesa", "rock", "sign", "cactus", "arch", "spire"],
+ oldtown: ["tower", "lamp", "billboard", "sign", "lamp", "tower", "ferris"], tide: ["lighthouse", "palm", "sign", "rock", "lamp", "grandstand", "ferris"],
+};
+export const LANDMARK_KINDS = ["ferris", "spire", "lift", "torii", "ship", "holo", "canopy", "grandstand", "lighthouse", "mesa", "arch", "waterfall", "crane"]; export const THEME_GROUND = { coast: ["#57a85a", "#4f9c52"], neon: ["#232838", "#1e2434"],
  alpine: ["#dfe9f4", "#d2dfef"], desert: ["#e0b878", "#d4ab63"], jungle: ["#3d7d3a", "#356f33"], harbor: ["#6d7a7c", "#626e70"],
  canyon: ["#c98a5a", "#bd7f4f"], aurora: ["#cfe0f2", "#c0d4ea"], sakura: ["#7fae62", "#739f57"], volcano: ["#5a4a44", "#4f403b"],
  oldtown: ["#8a7f72", "#7d7266"], tide: ["#6f9a8a", "#628a7b"], }; export function buildSegments(track) {
@@ -103,3 +82,9 @@ export function brakingLineStats(segs) { let painted = 0; let boards = 0; let pe
   if (s.brakeLine > 0) painted++; if (s.board > 0) boards++; if (s.brakeLine > peak) peak = s.brakeLine; }
  return { painted, boards, peak }; }
 export function sandStats(segs) { let sand = 0; for (const s of segs) if (s.sand) sand++; return { sand }; }
+export function landmarkStats(segs) {
+ const kinds = new Set();
+ let landmarks = 0;
+ for (const s of segs) for (const o of s.objects) if (LANDMARK_KINDS.includes(o.kind)) { landmarks++; kinds.add(o.kind); }
+ return { landmarks, kinds: kinds.size, kindList: [...kinds] };
+}

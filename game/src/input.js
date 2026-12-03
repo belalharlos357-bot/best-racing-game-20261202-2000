@@ -21,4 +21,4 @@ export function driveInput(input, canvasWidth) { const keys = input.keys; let st
   steer = Math.max(-1, Math.min(1, (input.mouseX - canvasWidth / 2) / 230)); }
  return { steer, throttle: !!(keys.ArrowUp || keys.KeyW), brake: !!(keys.ArrowDown || keys.KeyS),
   drift: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyX), nitro: !!(keys.Space || keys.KeyZ),
-  burn: !!(keys.KeyC || keys.KeyB || keys.ControlLeft), }; }
+  burn: !!(keys.KeyC || keys.KeyB || keys.ControlLeft), ember: !!(keys.KeyV || keys.KeyF), }; }

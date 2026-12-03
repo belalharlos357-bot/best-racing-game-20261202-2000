@@ -29,30 +29,23 @@ function loadProfile() {
  return base;
 }
 
-function saveProfile(profile) {
- try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (err) { /* ignore */ }
-}
+function saveProfile(profile) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (err) { /* ignore */ } }
 
 function bestsDisplay(profile) {
- const b = profile.bests;
+ const b = profile.bests, timeBest = (v, label) => v != null ? "YOUR BEST " + formatTime(v) + " · " + label : null;
+ const ptsBest = (v, label) => v > 0 ? "YOUR BEST " + v.toLocaleString("en-US") + " PTS · " + label : null;
  return {
-  gp: b.gp != null ? "YOUR BEST " + formatTime(b.gp) + " · GRAND PRIX" : BOT_BESTS.gp,
-  tt: b.tt != null ? "YOUR BEST " + formatTime(b.tt) + " · TIME TRIAL" : BOT_BESTS.tt,
-  drift: b.drift > 0 ? "YOUR BEST " + b.drift.toLocaleString("en-US") + " PTS · DRIFT ATTACK" : BOT_BESTS.drift,
-  knockout: b.knockout != null ? "YOUR BEST " + formatTime(b.knockout) + " · KNOCKOUT" : BOT_BESTS.knockout,
-  heat: b.heat > 0 ? "YOUR BEST " + b.heat.toLocaleString("en-US") + " PTS · HEAT RUN" : BOT_BESTS.heat,
+  gp: timeBest(b.gp, "GRAND PRIX") || BOT_BESTS.gp, tt: timeBest(b.tt, "TIME TRIAL") || BOT_BESTS.tt,
+  drift: ptsBest(b.drift, "DRIFT ATTACK") || BOT_BESTS.drift, knockout: timeBest(b.knockout, "KNOCKOUT") || BOT_BESTS.knockout,
+  heat: ptsBest(b.heat, "HEAT RUN") || BOT_BESTS.heat,
  };
 }
 
 function boot() {
  const canvas = document.getElementById("game");
- canvas.width = VIEW_W;
- canvas.height = VIEW_H;
- const ctx = canvas.getContext("2d");
- const status = document.getElementById("status");
- const input = createInput(canvas);
- const audio = createAudio();
- const profile = loadProfile();
+ canvas.width = VIEW_W; canvas.height = VIEW_H;
+ const ctx = canvas.getContext("2d"), status = document.getElementById("status");
+ const input = createInput(canvas), audio = createAudio(), profile = loadProfile();
  const ui = {
   screen: "title", profile, bests: bestsDisplay(profile),
   modeId: "gp", trackIdx: 0, carIdx: Math.max(0, CARS.findIndex((c) => c.id === profile.carId)),
@@ -65,51 +58,24 @@ function boot() {
  const fx = createEffects(7);
  const view = createView(7);
 
- const params = new URLSearchParams(location.search);
- const shotName = params.get("shot");
+ const params = new URLSearchParams(location.search), shotName = params.get("shot");
  let scene = null;
  if (shotName) {
   scene = stageShot(shotName, Number(params.get("seed")) || 7);
-  ui.screen = scene.screen;
-  ui.race = scene.race;
-  ui.result = scene.ui.result;
-  ui.newFeats = scene.ui.newFeats;
-  ui.creditsEarned = scene.ui.creditsEarned;
-  ui.cupInfo = scene.ui.cupInfo;
-  ui.cupNext = scene.ui.cupNext;
-  ui.banner = scene.ui.banner;
-  ui.popups = scene.ui.popups;
-  ui.profile = scene.ui.profile;
-  ui.bests = scene.ui.bests;
-  ui.modeId = scene.ui.modeId;
-  ui.trackIdx = scene.ui.trackIdx;
-  ui.carIdx = scene.ui.carIdx;
-  ui.weatherId = scene.ui.weatherId;
-  Object.assign(fx, scene.fx);
-  Object.assign(view, scene.view);
+  Object.assign(ui, scene.ui);
+  ui.screen = scene.screen; ui.race = scene.race;
+  Object.assign(fx, scene.fx); Object.assign(view, scene.view);
  }
 
  function setBanner(text, sub, color) { ui.banner = { text, sub: sub || "", color: color || "#ffffff", t: 0, dur: 2.4 }; }
- function addPopup(text, color) {
-  ui.popups.push({ text, color: color || "#ffd23f", t: 0 });
-  if (ui.popups.length > 4) ui.popups.shift();
- }
+ function addPopup(text, color) { ui.popups.push({ text, color: color || "#ffd23f", t: 0 }); if (ui.popups.length > 4) ui.popups.shift(); }
 
  function startRace(config) {
   const seed = config.seed != null ? config.seed : (Date.now() % 1000000000) | 0;
-  const options = {
-   trackId: config.trackId, weatherId: config.weatherId, mode: config.mode,
-   carId: profile.carId, upgrades: profile.upgrades, seed,
-  };
+  const options = { trackId: config.trackId, weatherId: config.weatherId, mode: config.mode, carId: profile.carId, upgrades: profile.upgrades, seed };
   if (config.mode === "tt") options.houseGhost = generateHouseGhost(config.trackId, config.weatherId, profile.carId, profile.upgrades, seed);
   ui.race = createRace(options);
-  ui.result = null;
-  ui.newFeats = [];
-  ui.creditsEarned = 0;
-  ui.finishT = 0;
-  ui.paused = false;
-  ui.banner = null;
-  ui.popups = [];
+  ui.result = null; ui.newFeats = []; ui.creditsEarned = 0; ui.finishT = 0; ui.paused = false; ui.banner = null; ui.popups = [];
   ui.screen = "race";
   setBanner(ui.race.track.name.toUpperCase(), MODES.find((m) => m.id === config.mode).name + " · " + ui.race.weather.name, "#ffd23f");
  }
@@ -117,7 +83,6 @@ function boot() {
  function startCup() {
   const cup = CUPS[ui.cupIdx];
   ui.cup = { cupId: cup.id, raceIdx: 0, points: { YOU: 0 } };
-  for (const r of cup.races) { /* points filled per race */ }
   startCupRace();
  }
 
@@ -195,6 +160,8 @@ function boot() {
     case "chain-lost": addPopup("CHAIN LOST", "#ff5470"); break;
     case "brake-boost": addPopup("BRAKE BOOST!", "#ffb340"); break;
     case "tow-pass": addPopup("TOW PASS — STOLE THE TOW!", "#38e1ff"); break;
+    case "ember-burn": addPopup("EMBER BURN x" + ev.power + "!", "#ff9f43"); break;
+    case "ember-overheat": addPopup("EMBER OVERHEATED!", "#ff5470"); break;
     case "nearmiss": addPopup("NEAR MISS", "#dbe9fa"); break;
     case "drift-bank": addPopup("DRIFT +" + ev.points.toLocaleString("en-US"), "#ffd23f"); break;
     case "eliminate": addPopup("ELIMINATED: " + ev.name.toUpperCase(), "#ff5470"); break;

@@ -37,29 +37,27 @@ export const UPGRADE_TRACKS = [
    if (fx.brake) stats.brake += fx.brake; if (fx.cool) stats.cool += fx.cool; }
  }
  return stats; }
+// Feat rows: id, name, desc.
 export const FEATS = [
- { id: "first-start", name: "Lights Out", desc: "Start your first race" }, { id: "first-finish", name: "Chequered Flag", desc: "Finish a race" },
- { id: "podium", name: "Champagne", desc: "Finish on the podium" }, { id: "first-win", name: "Top Step", desc: "Win a Grand Prix" },
- { id: "photo-finish", name: "Photo Finish", desc: "Win by <0.5s" }, { id: "comeback", name: "Comeback Kid", desc: "Gain 6 places" },
- { id: "clean-race", name: "Clean Sheet", desc: "No contact" }, { id: "overtaker", name: "Overtaker", desc: "Pass 8 rivals" },
- { id: "slipstream-5", name: "In The Tow", desc: "Slipstream 5s" }, { id: "nitro-10", name: "Nitrous Habit", desc: "Nitro x10" },
- { id: "top-speed", name: "300 Club", desc: "Reach 300 km/h" }, { id: "drift-5k", name: "Drift Apprentice", desc: "Drift 5,000" },
- { id: "drift-15k", name: "Drift King", desc: "Drift 15,000" }, { id: "brake-line-8", name: "Line Discipline", desc: "8 brake-line hits" },
- { id: "gold-medal", name: "Gold Standard", desc: "Beat a gold par" },
- { id: "ghost-beater", name: "Ghost Buster", desc: "Beat the house ghost" },
- { id: "ghost-self", name: "Beat Yourself", desc: "Beat your own ghost lap" },
- { id: "knockout-win", name: "Last Car Standing", desc: "Win a Knockout" }, { id: "cup-champion", name: "Cup Champion", desc: "Win a cup" },
- { id: "cup-podium", name: "Cup Podium", desc: "Cup top three" }, { id: "rain-win", name: "Rain Master", desc: "Win in the rain" },
- { id: "snow-win", name: "Ice Road Royalty", desc: "Win in the snow" }, { id: "fog-finish", name: "Fog Walker", desc: "Finish a race in fog" },
- { id: "night-win", name: "Night Owl", desc: "Win at night" }, { id: "all-tracks", name: "Grand Tourist", desc: "Race 12 circuits" },
- { id: "all-weathers", name: "All-Weather Racer", desc: "Race 6 weathers" }, { id: "tow-pass-3", name: "Tow Chain", desc: "3 tow passes" },
- { id: "garage-24", name: "Master Tuner", desc: "Own 24 parts" }, { id: "beam-brake-8", name: "Beam Rider", desc: "8 beam brake hits" },
- { id: "apex-legend", name: "Apex Legend", desc: "Win the Apex Cup" },
- { id: "brake-line-16", name: "Brake Point Master", desc: "16 brake-line hits" },
- { id: "chain-burn", name: "Burn The Chain", desc: "Burn chain x3" }, { id: "apex-chain", name: "Apex Chain", desc: "Chain of five" },
- { id: "perfect-launch", name: "Perfect Launch", desc: "Beat the lights out cleanly" },
- { id: "heat-run-win", name: "Heat Merchant", desc: "Win a Heat Run" }, { id: "photo-win", name: "By A Whisker", desc: "Photo win <0.2s" },
-]; export function medalForLap(track, lapSeconds) { if (lapSeconds <= track.gold) return "GOLD"; if (lapSeconds <= track.silver) return "SILVER";
+ ["first-start", "Lights Out", "Start your first race"], ["first-finish", "Chequered Flag", "Finish a race"],
+ ["podium", "Champagne", "Finish on the podium"], ["first-win", "Top Step", "Win a Grand Prix"],
+ ["photo-finish", "Photo Finish", "Win by <0.5s"], ["comeback", "Comeback Kid", "Gain 6 places"],
+ ["clean-race", "Clean Sheet", "No contact"], ["overtaker", "Overtaker", "Pass 8 rivals"],
+ ["slipstream-5", "In The Tow", "Slipstream 5s"], ["ember-bank", "Ember Banker", "Bank 50 embers"],
+ ["top-speed", "300 Club", "Reach 300 km/h"], ["drift-5k", "Drift Apprentice", "Drift 5,000"],
+ ["drift-15k", "Drift King", "Drift 15,000"], ["brake-line-8", "Line Discipline", "8 brake-line hits"],
+ ["gold-medal", "Gold Standard", "Beat a gold par"], ["ghost-beater", "Ghost Buster", "Beat the house ghost"],
+ ["ghost-self", "Beat Yourself", "Beat your own ghost lap"], ["knockout-win", "Last Car Standing", "Win a Knockout"],
+ ["cup-champion", "Cup Champion", "Win a cup"], ["cup-podium", "Cup Podium", "Cup top three"],
+ ["rain-win", "Rain Master", "Win in the rain"], ["snow-win", "Ice Road Royalty", "Win in the snow"],
+ ["fog-finish", "Fog Walker", "Finish a race in fog"], ["night-win", "Night Owl", "Win at night"],
+ ["all-tracks", "Grand Tourist", "Race 12 circuits"], ["all-weathers", "All-Weather Racer", "Race 6 weathers"],
+ ["tow-pass-3", "Tow Chain", "3 tow passes"], ["garage-24", "Master Tuner", "Own 24 parts"],
+ ["beam-brake-8", "Beam Rider", "8 beam brake hits"], ["apex-legend", "Apex Legend", "Win the Apex Cup"],
+ ["brake-line-16", "Brake Point Master", "16 brake-line hits"], ["chain-burn", "Burn The Chain", "Burn chain x3"],
+ ["apex-chain", "Apex Chain", "Chain of five"], ["perfect-launch", "Perfect Launch", "Beat the lights out cleanly"],
+ ["heat-run-win", "Heat Merchant", "Win a Heat Run"], ["photo-win", "By A Whisker", "Photo win <0.2s"],
+].map(([id, name, desc]) => ({ id, name, desc })); export function medalForLap(track, lapSeconds) { if (lapSeconds <= track.gold) return "GOLD"; if (lapSeconds <= track.silver) return "SILVER";
  if (lapSeconds <= track.bronze) return "BRONZE"; return ""; }
 export function freshProfile() { return { credits: 1500, ownedCars: ["kestrel", "pico"], carId: "kestrel",
   upgrades: { engine: 0, tires: 0, nitro: 0, aero: 0, brakes: 0, cooling: 0 }, feats: [],
@@ -73,7 +71,7 @@ export function evaluateFeats(profile, result) {
  award("photo-finish", result.position === 1 && result.marginSeconds !== null && result.marginSeconds < 0.5);
  award("comeback", (stats.placesGained || 0) >= 6); award("clean-race", result.finished && (stats.collisions || 0) === 0);
  award("overtaker", (stats.overtakes || 0) >= 8); award("slipstream-5", (stats.slipstreamSeconds || 0) >= 5);
- award("nitro-10", (stats.nitroUses || 0) >= 10); award("top-speed", (stats.topSpeedKmh || 0) >= 300);
+ award("ember-bank", (stats.emberPeak || 0) >= 50); award("top-speed", (stats.topSpeedKmh || 0) >= 300);
  award("drift-5k", (stats.driftScore || 0) >= 5000); award("drift-15k", (stats.driftScore || 0) >= 15000);
  award("brake-line-8", (stats.brakeLineHits || 0) >= 8); award("gold-medal", result.medal === "GOLD");
  award("ghost-beater", result.beatHouseGhost === true); award("ghost-self", result.beatOwnGhost === true);

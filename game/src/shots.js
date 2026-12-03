@@ -7,7 +7,7 @@ import { TRACKS } from "./tracks.js";
 import { CARS } from "./cars.js";
 
 export const BOT_BESTS = {
- gp: "BOT BEST P1 · CHAIN x7 · 8 BURNS · 10 TOW PASSES · AZURE COAST",
+ gp: "BOT BEST P1 · CHAIN x7 · EMBER 56 · 14 TOW PASSES · AZURE COAST",
  tt: "BOT BEST 0:21.58 GOLD · AZURE COAST",
  drift: "BOT BEST 47,141 PTS · NEON DISTRICT",
  knockout: "BOT BEST P1 · LAST CAR STANDING",
@@ -66,6 +66,8 @@ function stageCover(seed) {
    }
    if (race.chain.count >= 3) score += 5;
    else if (race.chain.count >= 2) score += 2;
+   if (race.player.emberT > 0) score += 7;
+   else if (race.player.ember >= 40) score += 3;
    const lapDist = ((race.player.progress % race.trackLen) + race.trackLen) % race.trackLen;
    const gDz = (race.chain.goldenSeg * 200 - lapDist + race.trackLen) % race.trackLen;
    if (gDz > 400 && gDz < 9000) score += 3;
@@ -82,8 +84,8 @@ function stageCover(seed) {
  const lap = Math.floor(race.player.progress / race.trackLen) + 1;
  const ui = baseUi({
   race, modeId: "gp", trackIdx: trackIdxOf("azure-coast"), carIdx: carIdxOf("kestrel"), weatherId: "day",
-  banner: { text: lap >= 3 ? "FINAL LAP" : "LAP 2", sub: "Chase the ghost · burn the chain", color: "#ffd23f", t: 0.4, dur: 2.4 },
-  popups: race.chain.count >= 3 ? [{ text: "APEX CHAIN x" + race.chain.count + "!", color: "#ffd23f", t: 0.3 }] : [],
+  banner: { text: lap >= 3 ? "FINAL LAP" : lap === 2 ? "LAP 2" : "GHOST CHASE", sub: "Chase the ghost · burn the chain · spend embers", color: "#ffd23f", t: 0.4, dur: 2.4 },
+  popups: race.player.emberT > 0 ? [{ text: "EMBER BURN x" + Math.round(race.player.emberPow) + "!", color: "#ff9f43", t: 0.3 }] : race.chain.count >= 3 ? [{ text: "APEX CHAIN x" + race.chain.count + "!", color: "#ffd23f", t: 0.3 }] : [],
  });
  return { race, fx: createEffects(seed), view: createView(seed), ui, screen: "race" };
 }
@@ -98,6 +100,8 @@ function stageGrid(seed) {
    let score = packAhead(race, 5000) * 2;
    if (race.player.slipstream) score += 8;
    if (race.player.towT > 0.2) score += 4;
+   if (race.player.ember >= 25) score += 3;
+   if (race.stats.blockMoves > 0) score += 2;
    if (race.player.position >= 6 && race.player.position <= 12) score += 3;
    if (race.launch.quality === "PERFECT") score += 5;
    if (!best || score > best.score) best = { seed: probeSeed, step, score };
@@ -107,7 +111,7 @@ function stageGrid(seed) {
  for (let step = 0; step <= best.step; step++) stepBot(race);
  const ui = baseUi({
   race, modeId: "gp", trackIdx: trackIdxOf("desert-mirage"), carIdx: carIdxOf("kestrel"), weatherId: "dusk",
-  banner: { text: "TOW CHAIN", sub: "16 cars, headlights on — steal the tow", color: "#38e1ff", t: 0.4, dur: 2.4 },
+  banner: { text: "EMBER BANK", sub: "Blockers, late-brakers, tow hunters — bank and burn", color: "#ff9f43", t: 0.4, dur: 2.4 },
   popups: race.launch.quality === "PERFECT" ? [{ text: "PERFECT LAUNCH!", color: "#7dff8a", t: 0.3 }] : [],
  });
  return { race, fx: createEffects(seed), view: createView(seed), ui, screen: "race" };
