@@ -7,8 +7,9 @@ import { brakePaintFor, goldCornerLabel, goldPillarFor } from "../game/src/rende
 import { CARS, RIVALS, GRID_SIZE, TIERS, tierById, RIVAL_STYLES } from "../game/src/cars.js";
 import { WEATHERS } from "../game/src/weather.js";
 import { CUPS, FEATS, UPGRADE_COUNT, MEDAL_COUNT, freshProfile, evaluateFeats, medalForLap } from "../game/src/progression.js";
-import { createRace, stepRace, raceHash, goldCornerInfo, racingLineX, BASE_MAX_SPEED } from "../game/src/race.js";
+import { createRace, stepRace, raceHash, goldCornerInfo, sectorInfo, racingLineX, BASE_MAX_SPEED } from "../game/src/race.js";
 import { botInput, generateHouseGhost } from "../game/src/bot.js";
+import { stageShot } from "../game/src/shots.js";
 
 let passed = 0;
 let failed = 0;
@@ -31,9 +32,11 @@ function runRace(options, botOptions = {}, maxSeconds = 600) {
   let ghostDeltaSeen = false;
   let chainDeltaSeen = false;
   let sawLights = false;
+  const sectorEvents = [];
   const maxSteps = Math.floor(maxSeconds * 60);
   for (let i = 0; i < maxSteps && race.phase !== "finished"; i++) {
     stepRace(race, botInput(race, botOptions));
+    for (const ev of race.events) if (ev.type === "sector") sectorEvents.push(ev);
     if (race.launch.lights >= 5) sawLights = true;
     if (race.ghost.active) {
       sawGhost = true;
@@ -41,15 +44,15 @@ function runRace(options, botOptions = {}, maxSeconds = 600) {
       if (race.chain.count > 0 && Math.abs(race.ghost.chainDelta - race.ghost.delta) > 0.01) chainDeltaSeen = true;
     }
   }
-  return { race, sawGhost, ghostDeltaSeen, chainDeltaSeen, sawLights };
+  return { race, sawGhost, ghostDeltaSeen, chainDeltaSeen, sawLights, sectorEvents };
 }
 
 function timeTrial(trackId, weatherId, carId = "kestrel", upgrades = {}, seed = 42, reversed = false) {
   const track = trackById(trackId);
   const weather = weatherId || track.weather;
   const house = generateHouseGhost(trackId, weather, carId, upgrades, seed, reversed);
-  const { race, sawGhost } = runRace({ trackId, weatherId: weather, mode: "tt", carId, upgrades, seed, houseGhost: house, reversed });
-  return { race, house, sawGhost, result: race.result };
+  const { race, sawGhost, sectorEvents } = runRace({ trackId, weatherId: weather, mode: "tt", carId, upgrades, seed, houseGhost: house, reversed });
+  return { race, house, sawGhost, sectorEvents, result: race.result };
 }
 
 if (process.argv.includes("--laps")) {
@@ -78,7 +81,7 @@ check("15 named rivals", RIVALS.length === 15 && RIVALS.every((r) => r.name.leng
 check("16-car grid", GRID_SIZE === 16);
 check("4 cups x 5 races", CUPS.length === 4 && CUPS.every((c) => c.races.length === 5));
 check("24 parts", UPGRADE_COUNT === 24, "count " + UPGRADE_COUNT);
-check("36 feats", FEATS.length === 36);
+check("37 feats", FEATS.length === 37);
 check("72 medals", MEDAL_COUNT === 72);
 check("6 weathers", WEATHERS.length === 6);
 check("weather grips differ", new Set(WEATHERS.map((w) => w.grip)).size === 6);
@@ -145,6 +148,11 @@ for (const seed of [1, 7, 123, 2024]) {
   check("GP seed " + seed + " wins", alt.race.result.position === 1, "P" + alt.race.result.position + " " + alt.race.result.time.toFixed(1) + "s margin " + alt.race.result.marginSeconds.toFixed(2) + "s");
 }
 check("Ghost delta bends with chain", gp.chainDeltaSeen === true, "chainDelta tracked live");
+check("Sectors fire 3 per lap", gp.sectorEvents.length >= 9 && gp.sectorEvents.slice(0, 9).every((ev, i) => ev.sector === (i % 3) + 1), gp.sectorEvents.length + " sector events in GP");
+check("Sector times sum to lap", (() => { const s = sectorInfo(gp.race); return s.lastLap.length === 3 && Math.abs(s.lastLap.reduce((a, b) => a + b, 0) - gpResult.lapTimes[gpResult.lapTimes.length - 1]) < 0.05; })(), "lastLap " + sectorInfo(gp.race).lastLap.map((t) => t.toFixed(2)).join("+"));
+check("Sector duel vs ghost scored", gp.sectorEvents.some((ev) => ev.delta !== null) && gpResult.stats.sectorWins >= 1, gpResult.stats.sectorWins + " wins, " + gpResult.stats.sectorPurples + " purples");
+check("Ideal lap from best sectors", gpResult.idealLap !== null && gpResult.idealLap <= gpResult.bestLap + 0.001 && gpResult.bestSectors.every((t) => t > 0), "ideal " + (gpResult.idealLap || 0).toFixed(2) + " vs best " + gpResult.bestLap.toFixed(2));
+check("Sector feat earns", evaluateFeats(freshProfile(), { ...gpResult, stats: { ...gpResult.stats, sectorWins: 6 } }).includes("sector-duel"), "sector-duel at 6 wins");
 check("GP pack stays tight", spread < 12, "P1-P16 spread " + spread.toFixed(1) + "s");
 check("GP beats v5 time", gpResult.time <= 67.8, gpResult.time.toFixed(2) + "s vs v5 67.78s");
 check("GP margin beats v5", gpResult.marginSeconds >= 1.26, "margin " + gpResult.marginSeconds.toFixed(2) + "s vs v5 1.26s");
@@ -154,6 +162,12 @@ check("GP best lap beats v6r", gpResult.bestLap <= 21.57, gpResult.bestLap.toFix
 check("GP beats v7 time", gpResult.time <= 67.25, gpResult.time.toFixed(2) + "s vs v7 67.25s");
 check("GP margin beats v7", gpResult.marginSeconds >= 2.22, "margin " + gpResult.marginSeconds.toFixed(2) + "s vs v7 2.22s");
 check("GP best lap beats v7", gpResult.bestLap <= 21.47, gpResult.bestLap.toFixed(2) + " vs v7 21.47");
+check("GP holds v8 time", gpResult.time <= 67.0, gpResult.time.toFixed(2) + "s vs v8 67.00s");
+check("GP margin holds v8", gpResult.marginSeconds >= 2.545, "margin " + gpResult.marginSeconds.toFixed(4) + "s vs v8 2.55s");
+check("GP best lap holds v8", gpResult.bestLap <= 21.435, gpResult.bestLap.toFixed(4) + " vs v8 21.43");
+check("Sector duel wins repeat", gpResult.stats.sectorWins >= 2, gpResult.stats.sectorWins + " sector wins vs ghost in GP");
+check("Purple sectors repeat", gpResult.stats.sectorPurples >= 2, gpResult.stats.sectorPurples + " purple sectors in GP");
+check("Ideal lap beats best lap", gpResult.idealLap !== null && gpResult.idealLap < gpResult.bestLap, "ideal " + (gpResult.idealLap || 0).toFixed(2) + " < best " + gpResult.bestLap.toFixed(2));
 check("Tow passes land", gpResult.stats.towPasses >= 3, gpResult.stats.towPasses + " tow passes (slipstream held, then pass)");
 check("Tow passes hold v6r", gpResult.stats.towPasses >= 12, gpResult.stats.towPasses + " tow passes vs v6r 12");
 check("Tow passes hold v7", gpResult.stats.towPasses >= 14, gpResult.stats.towPasses + " tow passes vs v7 14");
@@ -297,6 +311,8 @@ for (const track of TRACKS) {
 const azureTT = timeTrial("azure-coast", "day");
 check("TT Azure beats CHAIN v4", azureTT.result.bestLap <= 21.67, azureTT.result.bestLap.toFixed(2) + " vs CHAIN 21.67");
 check("TT brake-line hits land", azureTT.result.stats.brakeLineHits >= 8, azureTT.result.stats.brakeLineHits + " hits on Azure TT");
+check("TT sector duel vs house ghost", azureTT.sectorEvents.length >= 9 && azureTT.sectorEvents.some((ev) => ev.delta !== null), azureTT.sectorEvents.length + " sector events, wins " + azureTT.result.stats.sectorWins);
+check("TT ideal lap stitched", azureTT.result.idealLap !== null && azureTT.result.idealLap <= azureTT.result.bestLap + 0.001, "ideal " + (azureTT.result.idealLap || 0).toFixed(2) + " vs best " + azureTT.result.bestLap.toFixed(2));
 
 // ---- Drift Attack ----------------------------------------------------------
 const drift = runRace({ trackId: "neon-district", weatherId: "night", mode: "drift", carId: "sable", seed: 42 });
@@ -372,6 +388,15 @@ check("Feats unlock from real racing", earned.length >= 4, earned.join(", "));
 check("Heat feats unlock", earned.includes("perfect-launch") || gpResult.stats.brakeBoosts >= 5 || earned.length >= 6, earned.join(", "));
 check("Medal helper agrees", medalForLap(trackById("azure-coast"), 1) === "GOLD");
 
+// ---- Cover staging --------------------------------------------------------------
+const cover = stageShot("cover", 42);
+const coverRivals = cover.race.cars.filter((car) => !car.isPlayer && !car.eliminated && car.progress - cover.race.player.progress > 250 && car.progress - cover.race.player.progress < 7000).length;
+check("Cover staging shows rivals ahead", coverRivals >= 2, coverRivals + " rivals visible ahead on the cover");
+check("Cover staging is a chase", cover.race.player.position >= 2 && cover.race.player.position <= 11, "player P" + cover.race.player.position + " of 16 on the cover");
+check("Cover banner tells the sector story", /SECTOR|TOW ARMED|GOLD CORNER/.test(cover.ui.banner.text), cover.ui.banner.text);
+const coverSec = sectorInfo(cover.race);
+check("Cover sector duel is live", coverSec.last !== null && coverSec.last.delta !== null && cover.race.time - coverSec.last.at <= 2.0, "S" + (coverSec.last ? coverSec.last.sector : "-") + " delta " + (coverSec.last && coverSec.last.delta !== null ? coverSec.last.delta.toFixed(2) : "null"));
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 if (failed > 0) {
   console.log("Failures: " + failures.join("; "));
@@ -381,6 +406,7 @@ console.log("GP: P" + gpResult.position + " " + gpResult.time.toFixed(1) + "s be
   " | Chain peak x" + gpResult.stats.chainPeak + " burns " + gpResult.stats.chainBurns + " golden " + gpResult.stats.goldenHits +
   " | Gold moves " + gpResult.stats.goldMoves + " doubles " + gpResult.stats.goldDouble + " layouts " + LAYOUT_COUNT +
   " | Ember peak " + Math.round(gpResult.stats.emberPeak) + " burns " + gpResult.stats.emberBurns +
+  " | Sectors wins " + gpResult.stats.sectorWins + " purple " + gpResult.stats.sectorPurples + " ideal " + (gpResult.idealLap || 0).toFixed(2) +
   " | Styles blk/late/tow " + gpResult.stats.blockMoves + "/" + gpResult.stats.lateBrakes + "/" + gpResult.stats.hunterTows +
   " | Drift: " + drift.race.result.stats.driftScore + " | Heat: " + heat.race.result.stats.heatScore +
   " | KO: P" + ko.race.result.position + " | Cup: P" + botCupPos + " | hash " + raceHash(det1.race));
