@@ -2,12 +2,12 @@
 // asserts the design's promises, including the heat systems.
 // Run: node tools/bot-test.mjs [--laps]
 
-import { TRACKS, trackById, totalCorners, buildSegments, brakingLineStats, brakePointAhead, sandStats, landmarkStats, LANDMARK_KINDS } from "../game/src/tracks.js";
-import { brakePaintFor } from "../game/src/render.js";
+import { TRACKS, trackById, totalCorners, buildSegments, brakingLineStats, brakePointAhead, sandStats, landmarkStats, LANDMARK_KINDS, LAYOUT_COUNT, layoutIdOf, layoutNameOf, layoutStats, countCorners, cornerSpeedFraction, SEGMENT_LENGTH } from "../game/src/tracks.js";
+import { brakePaintFor, goldCornerLabel, goldPillarFor } from "../game/src/render.js";
 import { CARS, RIVALS, GRID_SIZE, TIERS, tierById, RIVAL_STYLES } from "../game/src/cars.js";
 import { WEATHERS } from "../game/src/weather.js";
 import { CUPS, FEATS, UPGRADE_COUNT, MEDAL_COUNT, freshProfile, evaluateFeats, medalForLap } from "../game/src/progression.js";
-import { createRace, stepRace, raceHash } from "../game/src/race.js";
+import { createRace, stepRace, raceHash, goldCornerInfo, racingLineX, BASE_MAX_SPEED } from "../game/src/race.js";
 import { botInput, generateHouseGhost } from "../game/src/bot.js";
 
 let passed = 0;
@@ -44,11 +44,11 @@ function runRace(options, botOptions = {}, maxSeconds = 600) {
   return { race, sawGhost, ghostDeltaSeen, chainDeltaSeen, sawLights };
 }
 
-function timeTrial(trackId, weatherId, carId = "kestrel", upgrades = {}, seed = 42) {
+function timeTrial(trackId, weatherId, carId = "kestrel", upgrades = {}, seed = 42, reversed = false) {
   const track = trackById(trackId);
   const weather = weatherId || track.weather;
-  const house = generateHouseGhost(trackId, weather, carId, upgrades, seed);
-  const { race, sawGhost } = runRace({ trackId, weatherId: weather, mode: "tt", carId, upgrades, seed, houseGhost: house });
+  const house = generateHouseGhost(trackId, weather, carId, upgrades, seed, reversed);
+  const { race, sawGhost } = runRace({ trackId, weatherId: weather, mode: "tt", carId, upgrades, seed, houseGhost: house, reversed });
   return { race, house, sawGhost, result: race.result };
 }
 
@@ -79,7 +79,7 @@ check("16-car grid", GRID_SIZE === 16);
 check("4 cups x 5 races", CUPS.length === 4 && CUPS.every((c) => c.races.length === 5));
 check("24 parts", UPGRADE_COUNT === 24, "count " + UPGRADE_COUNT);
 check("36 feats", FEATS.length === 36);
-check("36 medals", MEDAL_COUNT === 36);
+check("72 medals", MEDAL_COUNT === 72);
 check("6 weathers", WEATHERS.length === 6);
 check("weather grips differ", new Set(WEATHERS.map((w) => w.grip)).size === 6);
 check("fog hides the road", WEATHERS.find((w) => w.id === "fog").drawSegments < WEATHERS.find((w) => w.id === "day").drawSegments);
@@ -151,8 +151,13 @@ check("GP margin beats v5", gpResult.marginSeconds >= 1.26, "margin " + gpResult
 check("GP beats v6r time", gpResult.time <= 67.28, gpResult.time.toFixed(2) + "s vs v6r 67.28s");
 check("GP margin beats v6r", gpResult.marginSeconds >= 1.49, "margin " + gpResult.marginSeconds.toFixed(2) + "s vs v6r 1.49s");
 check("GP best lap beats v6r", gpResult.bestLap <= 21.57, gpResult.bestLap.toFixed(2) + " vs v6r 21.57");
+check("GP beats v7 time", gpResult.time <= 67.25, gpResult.time.toFixed(2) + "s vs v7 67.25s");
+check("GP margin beats v7", gpResult.marginSeconds >= 2.22, "margin " + gpResult.marginSeconds.toFixed(2) + "s vs v7 2.22s");
+check("GP best lap beats v7", gpResult.bestLap <= 21.47, gpResult.bestLap.toFixed(2) + " vs v7 21.47");
 check("Tow passes land", gpResult.stats.towPasses >= 3, gpResult.stats.towPasses + " tow passes (slipstream held, then pass)");
 check("Tow passes hold v6r", gpResult.stats.towPasses >= 12, gpResult.stats.towPasses + " tow passes vs v6r 12");
+check("Tow passes hold v7", gpResult.stats.towPasses >= 14, gpResult.stats.towPasses + " tow passes vs v7 14");
+check("Pack peak holds v7", gpResult.stats.packPeak >= 15, gpResult.stats.packPeak + " pack peak vs v7 15");
 check("Chain peak holds v6r", gpResult.stats.chainPeak >= 7, "peak x" + gpResult.stats.chainPeak + " vs v6r x7");
 check("Pack peak dense", gpResult.stats.packPeak >= 10, gpResult.stats.packPeak + " rivals within 2600 units at peak");
 check("Sand sectors painted", sandStats(buildSegments(trackById("desert-mirage"))).sand >= 30 && sandStats(buildSegments(trackById("azure-coast"))).sand === 0, sandStats(buildSegments(trackById("desert-mirage"))).sand + " sand segments on Desert Mirage, none on Azure");
@@ -224,6 +229,49 @@ check("Tow hunters hunt in GP", gpResult.stats.hunterTows >= 3, gpResult.stats.h
  check("Every circuit carries landmarks", everyTrackRich, totalLandmarks + " landmark objects across 12 circuits" + (thin.length ? " thin: " + thin.join(", ") : ""));
  check("Landmark kinds are sculpted per theme", ["ferris", "spire", "lift", "torii", "ship", "holo", "canopy"].every((k) => seenKinds.has(k)), "kinds seen: " + [...seenKinds].sort().join(", "));
  check("Landmark catalogue is deep", LANDMARK_KINDS.length >= 12 && totalLandmarks >= 70, LANDMARK_KINDS.length + " landmark kinds, " + totalLandmarks + " placed");
+}
+
+// ---- Moving Gold Corner + Reverse Layouts (v8) --------------------------------
+{
+ const ls = layoutStats();
+ check("24 layouts counted", LAYOUT_COUNT === 24 && ls.layouts === 24, ls.layouts + " layouts (12 circuits x FWD/REV)");
+ check("Layout corners are real", ls.fwd >= 150 && ls.rev >= 150 && ls.fwd + ls.rev >= 300, ls.fwd + " fwd + " + ls.rev + " rev apex corners");
+ check("Every circuit reverses", TRACKS.every((t) => buildSegments(t, true).length === buildSegments(t).length && countCorners(t, true) >= 3), "reverse segment counts match forward on all 12");
+ check("Layout ids and names", layoutIdOf(trackById("azure-coast"), true) === "azure-coast-rev" && layoutNameOf(trackById("azure-coast"), true).includes("Reverse"), layoutNameOf(trackById("azure-coast"), true));
+ check("Gold pillar renders", goldPillarFor(120) !== null && goldPillarFor(120).beamW > 0 && goldCornerLabel(7) === "GOLD CORNER · TURN 7", goldCornerLabel(7) + " pillar beam " + goldPillarFor(120).beamW);
+ const info = goldCornerInfo(gp.race);
+ check("Gold corner moves each lap", info.byLap.length === 3 && new Set(info.byLap).size === 3 && info.moves === 2, "lap golds " + info.byLap.join("/") + " moves " + info.moves);
+ check("Gold corner turns numbered", info.turn >= 1 && info.turn <= info.turns, "turn " + info.turn + " of " + info.turns);
+ check("Gold doubles land in GP", gpResult.stats.goldDouble >= 1, gpResult.stats.goldDouble + " in-chain gold hits paid 2x ember");
+ const goldProbe = (chainCount) => {
+  const r = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: 42 });
+  r.phase = "racing";
+  const seg = r.segments[r.chain.goldenSeg];
+  const limit = BASE_MAX_SPEED * r.player.stats.top * cornerSpeedFraction(seg.curve);
+  r.player.progress = seg.index * SEGMENT_LENGTH + 10;
+  r.player.x = racingLineX(seg.curve);
+  r.player.speed = limit * 0.82;
+  r.player.prevSegIndex = -1;
+  r.player.ember = 0;
+  r.chain.count = chainCount;
+  r.chain.timer = 12;
+  stepRace(r, { steer: 0, throttle: true, brake: false, drift: false, nitro: false, burn: false, ember: false });
+  return r;
+ };
+ const soloGold = goldProbe(0);
+ const chainGold = goldProbe(3);
+ check("Gold pays 8 ember off-chain", soloGold.stats.goldenHits === 1 && soloGold.stats.goldDouble === 0 && soloGold.player.ember === 8, "ember " + soloGold.player.ember + " after off-chain gold");
+ check("Gold pays 16 ember in-chain", chainGold.stats.goldenHits === 1 && chainGold.stats.goldDouble === 1 && chainGold.player.ember === 16, "ember " + chainGold.player.ember + " after in-chain gold (2x)");
+ for (const id of ["azure-coast", "neon-district", "desert-mirage"]) {
+  const rev = runRace({ trackId: id, mode: "gp", carId: "kestrel", seed: 42, reversed: true });
+  check("Reverse GP completes " + id, rev.race.phase === "finished" && rev.race.result.finished && rev.race.result.reversed === true, "P" + rev.race.result.position + " " + rev.race.result.time.toFixed(1) + "s best " + rev.race.result.bestLap.toFixed(2) + " " + rev.race.result.layoutName);
+  check("Reverse GP bot contends " + id, rev.race.result.position === 1, "P" + rev.race.result.position + " margin " + rev.race.result.marginSeconds.toFixed(2) + "s");
+ }
+ for (const track of TRACKS) {
+  const tt = timeTrial(track.id, track.weather, "kestrel", {}, 42, true);
+  check("TT gold reverse " + track.id, tt.result.bestLap <= track.gold && tt.result.reversed === true, "bot " + tt.result.bestLap.toFixed(2) + " vs gold " + track.gold + " (" + tt.result.medal + ")");
+  check("TT beats house ghost reverse " + track.id, tt.result.beatHouseGhost === true, "house " + tt.house.lapTime.toFixed(2));
+ }
 }
 
 // Jump start is punished, not rewarded.
@@ -331,6 +379,7 @@ if (failed > 0) {
 }
 console.log("GP: P" + gpResult.position + " " + gpResult.time.toFixed(1) + "s best " + gpResult.bestLap.toFixed(2) +
   " | Chain peak x" + gpResult.stats.chainPeak + " burns " + gpResult.stats.chainBurns + " golden " + gpResult.stats.goldenHits +
+  " | Gold moves " + gpResult.stats.goldMoves + " doubles " + gpResult.stats.goldDouble + " layouts " + LAYOUT_COUNT +
   " | Ember peak " + Math.round(gpResult.stats.emberPeak) + " burns " + gpResult.stats.emberBurns +
   " | Styles blk/late/tow " + gpResult.stats.blockMoves + "/" + gpResult.stats.lateBrakes + "/" + gpResult.stats.hunterTows +
   " | Drift: " + drift.race.result.stats.driftScore + " | Heat: " + heat.race.result.stats.heatScore +
