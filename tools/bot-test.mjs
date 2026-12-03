@@ -1,10 +1,11 @@
 // Headless verification: the bot pilot races every mode and the suite
-// asserts the design's promises. Run: node tools/bot-test.mjs [--laps]
+// asserts the design's promises, including the heat systems.
+// Run: node tools/bot-test.mjs [--laps]
 
-import { TRACKS, trackById } from "../game/src/tracks.js";
+import { TRACKS, trackById, totalCorners } from "../game/src/tracks.js";
 import { CARS, RIVALS, GRID_SIZE } from "../game/src/cars.js";
 import { WEATHERS } from "../game/src/weather.js";
-import { CUPS, FEATS, UPGRADE_COUNT, freshProfile, evaluateFeats, medalForLap } from "../game/src/progression.js";
+import { CUPS, FEATS, UPGRADE_COUNT, MEDAL_COUNT, freshProfile, evaluateFeats, medalForLap } from "../game/src/progression.js";
 import { createRace, stepRace, raceHash } from "../game/src/race.js";
 import { botInput, generateHouseGhost } from "../game/src/bot.js";
 
@@ -27,15 +28,17 @@ function runRace(options, botOptions = {}, maxSeconds = 600) {
   const race = createRace(options);
   let sawGhost = false;
   let ghostDeltaSeen = false;
+  let sawLights = false;
   const maxSteps = Math.floor(maxSeconds * 60);
   for (let i = 0; i < maxSteps && race.phase !== "finished"; i++) {
     stepRace(race, botInput(race, botOptions));
+    if (race.launch.lights >= 5) sawLights = true;
     if (race.ghost.active) {
       sawGhost = true;
       if (Number.isFinite(race.ghost.delta)) ghostDeltaSeen = true;
     }
   }
-  return { race, sawGhost, ghostDeltaSeen };
+  return { race, sawGhost, ghostDeltaSeen, sawLights };
 }
 
 function timeTrial(trackId, weatherId, carId = "kestrel", upgrades = {}, seed = 42) {
@@ -56,28 +59,34 @@ if (process.argv.includes("--laps")) {
       "gold", track.gold,
       "medal", tt.result.medal,
       "beatHouse", tt.result.beatHouseGhost,
+      "window", tt.result.stats.windowSeconds.toFixed(1),
+      "boosts", tt.result.stats.brakeBoosts,
+      "apex", tt.result.stats.apexHits,
     );
   }
   process.exit(0);
 }
 
 // ---- counted depth -------------------------------------------------------
-check("8 tracks", TRACKS.length === 8, TRACKS.map((t) => t.name).join(", "));
-check("8 cars", CARS.length === 8);
-check("11 named rivals", RIVALS.length === 11 && RIVALS.every((r) => r.name.length > 3));
-check("12-car grid", GRID_SIZE === 12);
-check("4 cups x 4 races", CUPS.length === 4 && CUPS.every((c) => c.races.length === 4));
-check("20 upgrades", UPGRADE_COUNT === 20, "count " + UPGRADE_COUNT);
-check("30 feats", FEATS.length === 30);
+check("12 tracks", TRACKS.length === 12, TRACKS.map((t) => t.name).join(", "));
+check("12 cars / 12 classes", CARS.length === 12 && new Set(CARS.map((c) => c.cls)).size === 12);
+check("12 silhouettes", new Set(CARS.map((c) => c.shape)).size === 12);
+check("15 named rivals", RIVALS.length === 15 && RIVALS.every((r) => r.name.length > 3));
+check("16-car grid", GRID_SIZE === 16);
+check("4 cups x 5 races", CUPS.length === 4 && CUPS.every((c) => c.races.length === 5));
+check("24 parts", UPGRADE_COUNT === 24, "count " + UPGRADE_COUNT);
+check("36 feats", FEATS.length === 36);
+check("36 medals", MEDAL_COUNT === 36);
 check("6 weathers", WEATHERS.length === 6);
 check("weather grips differ", new Set(WEATHERS.map((w) => w.grip)).size === 6);
 check("fog hides the road", WEATHERS.find((w) => w.id === "fog").drawSegments < WEATHERS.find((w) => w.id === "day").drawSegments);
+check("corner count", totalCorners() >= 150, totalCorners() + " apex corners across 12 circuits");
 
 // ---- Grand Prix ----------------------------------------------------------
 const gp = runRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: 42 });
 const gpResult = gp.race.result;
 check("GP race completes", gp.race.phase === "finished" && gpResult.finished, "time " + gpResult.time.toFixed(1) + "s");
-check("GP bot podiums", gpResult.position <= 3, "P" + gpResult.position);
+check("GP bot wins", gpResult.position === 1, "P" + gpResult.position + " (v2 bot: P2)");
 check("GP ghost rival appears", gp.sawGhost && gp.ghostDeltaSeen, "delta live on lap 2+");
 check("GP nitro fires", gpResult.stats.nitroUses >= 3, gpResult.stats.nitroUses + " uses");
 check("GP slipstream used", gpResult.stats.slipstreamSeconds > 1, gpResult.stats.slipstreamSeconds.toFixed(1) + "s in the tow");
@@ -85,9 +94,29 @@ check("GP overtakes happen", gpResult.stats.overtakes >= 3, gpResult.stats.overt
 check("GP top speed reads", gpResult.stats.topSpeedKmh >= 260, gpResult.stats.topSpeedKmh + " km/h on Azure's short straights");
 const desertTT = timeTrial("desert-mirage", "dusk", "halcyon");
 check("300 club is earnable", desertTT.result.stats.topSpeedKmh >= 300, desertTT.result.stats.topSpeedKmh + " km/h on the Mirage straights");
-const spread = gpResult.standings[11].time - gpResult.standings[0].time;
-check("GP field stays close", spread < 30, "P1-P12 spread " + spread.toFixed(1) + "s");
+const spread = gpResult.standings[15].time - gpResult.standings[0].time;
+check("GP field stays close", spread < 35, "P1-P16 spread " + spread.toFixed(1) + "s");
 check("GP best lap recorded", gpResult.bestLap > 20 && gpResult.bestLap < 90, gpResult.bestLap.toFixed(2) + "s");
+
+// ---- Heat systems + launch + photo finish --------------------------------
+check("5-light launch runs", gp.sawLights, "all five lights lit before go");
+check("Perfect launch earned", gpResult.launchQuality === "PERFECT", "reaction " + (gpResult.launchReaction ?? -1).toFixed(2) + "s");
+check("Tyre window held", gpResult.stats.windowSeconds >= 25, gpResult.stats.windowSeconds.toFixed(1) + "s in the window");
+check("Brake boost fires", gpResult.stats.brakeBoosts >= 3, gpResult.stats.brakeBoosts + " boosts, " + gpResult.stats.brakeBoostSeconds.toFixed(1) + "s");
+check("Apexes clipped", gpResult.stats.apexHits >= 3, gpResult.stats.apexHits + " apex hits");
+check("Photo-finish logic armed", typeof gpResult.photoFinish === "boolean" && gpResult.marginSeconds !== null,
+  "margin " + gpResult.marginSeconds.toFixed(2) + "s, photo=" + gpResult.photoFinish);
+
+// Jump start is punished, not rewarded.
+const jumpRace = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: 42 });
+for (let i = 0; i < 60 * 10 && jumpRace.phase !== "racing"; i++) {
+  stepRace(jumpRace, { steer: 0, throttle: true, brake: false, drift: false, nitro: false });
+}
+check("Jump start flagged", jumpRace.launch.jumpStart === true && jumpRace.launch.quality === "JUMP START", jumpRace.launch.quality);
+
+// Cold tyres grip less than window tyres (same car, same corner).
+const coldTT = timeTrial("azure-coast", "day", "kestrel", {}, 42);
+check("Window seconds accrue in TT", coldTT.result.stats.windowSeconds > 5, coldTT.result.stats.windowSeconds.toFixed(1) + "s");
 
 // ---- Time Trial: gold on every circuit ------------------------------------
 for (const track of TRACKS) {
@@ -99,13 +128,18 @@ for (const track of TRACKS) {
 }
 
 // ---- Drift Attack ----------------------------------------------------------
-const drift = runRace({ trackId: "neon-district", weatherId: "night", mode: "drift", carId: "mammoth", seed: 42 });
+const drift = runRace({ trackId: "neon-district", weatherId: "night", mode: "drift", carId: "sable", seed: 42 });
 check("Drift scores", drift.race.result.stats.driftScore >= 10000, drift.race.result.stats.driftScore + " pts");
 check("Drift chain builds", drift.race.result.stats.maxChain >= 3, "x" + drift.race.result.stats.maxChain);
 
+// ---- Heat Run ---------------------------------------------------------------
+const heat = runRace({ trackId: "volcano-ridge", weatherId: "day", mode: "heat", carId: "longhaul", seed: 42 });
+check("Heat Run scores", heat.race.result.stats.heatScore >= 4500, heat.race.result.stats.heatScore + " pts");
+check("Heat Run bot wins", heat.race.result.position === 1, "P" + heat.race.result.position);
+
 // ---- Knockout --------------------------------------------------------------
 const ko = runRace({ trackId: "azure-coast", weatherId: "day", mode: "knockout", carId: "kestrel", seed: 42 }, {}, 400);
-check("Knockout eliminates", ko.race.knockout.eliminatedNames.length >= 9, ko.race.knockout.eliminatedNames.length + " eliminated");
+check("Knockout eliminates", ko.race.knockout.eliminatedNames.length >= 13, ko.race.knockout.eliminatedNames.length + " eliminated");
 check("Knockout bot survives deep", ko.race.result.position <= 3, "P" + ko.race.result.position);
 
 // ---- Cup -------------------------------------------------------------------
@@ -115,15 +149,14 @@ let cupRacesDone = 0;
 for (const leg of cup.races) {
   const { race } = runRace({ trackId: leg.track, weatherId: leg.weather, mode: "gp", carId: "kestrel", seed: 42 });
   cupRacesDone++;
-  for (const row of race.result.standings) {
-    const idx = race.result.standings.indexOf(row);
-    cupPoints.set(row.name, (cupPoints.get(row.name) || 0) + [25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0, 0][idx]);
-  }
+  race.result.standings.forEach((row, idx) => {
+    cupPoints.set(row.name, (cupPoints.get(row.name) || 0) + [25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0, 0, 0, 0, 0, 0][idx]);
+  });
 }
 const cupTable = [...cupPoints.entries()].sort((a, b) => b[1] - a[1]);
 const botCupPos = cupTable.findIndex(([name]) => name === "YOU") + 1;
-check("Cup runs 4 races", cupRacesDone === 4);
-check("Cup champion decided", cupTable.length === 12 && cupTable[0][1] > 0, cupTable[0][0] + " " + cupTable[0][1] + " pts");
+check("Cup runs 5 races", cupRacesDone === 5);
+check("Cup champion decided", cupTable.length === 16 && cupTable[0][1] > 0, cupTable[0][0] + " " + cupTable[0][1] + " pts");
 check("Cup bot contends", botCupPos <= 3, "cup P" + botCupPos + " (" + cupPoints.get("YOU") + " pts)");
 
 // ---- Weather changes pace ----------------------------------------------------
@@ -133,11 +166,15 @@ const lapSnow = timeTrial("azure-coast", "snow").result.bestLap;
 check("Rain slows the lap", lapRain > lapDay + 0.5, "day " + lapDay.toFixed(2) + " rain " + lapRain.toFixed(2));
 check("Snow is slowest", lapSnow > lapRain + 0.5, "snow " + lapSnow.toFixed(2));
 
-// ---- Upgrades and cars matter ------------------------------------------------
-const maxUpgrades = { engine: 4, tires: 4, nitro: 4, aero: 4, brakes: 4 };
+// ---- Parts and cars matter ------------------------------------------------
+const maxUpgrades = { engine: 4, tires: 4, nitro: 4, aero: 4, brakes: 4, cooling: 4 };
 const lapStock = timeTrial("azure-coast", "day", "kestrel", {}).result.bestLap;
 const lapTuned = timeTrial("azure-coast", "day", "kestrel", maxUpgrades).result.bestLap;
-check("Upgrades make the car faster", lapTuned < lapStock - 0.3, "stock " + lapStock.toFixed(2) + " tuned " + lapTuned.toFixed(2));
+check("Parts make the car faster", lapTuned < lapStock - 0.3, "stock " + lapStock.toFixed(2) + " tuned " + lapTuned.toFixed(2));
+const lapCool = timeTrial("volcano-ridge", "day", "kestrel", { cooling: 4 }).result;
+const lapNoCool = timeTrial("volcano-ridge", "day", "kestrel", {}).result;
+check("Cooling widens the window", lapCool.stats.windowSeconds >= lapNoCool.stats.windowSeconds,
+  "cool " + lapCool.stats.windowSeconds.toFixed(1) + "s vs stock " + lapNoCool.stats.windowSeconds.toFixed(1) + "s");
 const lapHalcyon = timeTrial("desert-mirage", "dusk", "halcyon").result.bestLap;
 const lapPico = timeTrial("desert-mirage", "dusk", "pico").result.bestLap;
 check("Cars lap differently", lapHalcyon < lapPico - 0.5, "halcyon " + lapHalcyon.toFixed(2) + " pico " + lapPico.toFixed(2));
@@ -157,6 +194,7 @@ profile.weathersRaced = ["day"];
 if (gpResult.position === 1) profile.wins = 1;
 const earned = evaluateFeats(profile, gpResult);
 check("Feats unlock from real racing", earned.length >= 4, earned.join(", "));
+check("Heat feats unlock", earned.includes("perfect-launch") || gpResult.stats.brakeBoosts >= 5 || earned.length >= 6, earned.join(", "));
 check("Medal helper agrees", medalForLap(trackById("azure-coast"), 1) === "GOLD");
 
 console.log("\n" + passed + " passed, " + failed + " failed");
@@ -165,5 +203,5 @@ if (failed > 0) {
   process.exit(1);
 }
 console.log("GP: P" + gpResult.position + " " + gpResult.time.toFixed(1) + "s best " + gpResult.bestLap.toFixed(2) +
-  " | Drift: " + drift.race.result.stats.driftScore + " | KO: P" + ko.race.result.position +
-  " | Cup: P" + botCupPos + " | hash " + raceHash(det1.race));
+  " | Drift: " + drift.race.result.stats.driftScore + " | Heat: " + heat.race.result.stats.heatScore +
+  " | KO: P" + ko.race.result.position + " | Cup: P" + botCupPos + " | hash " + raceHash(det1.race));

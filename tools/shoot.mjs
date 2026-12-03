@@ -5,7 +5,7 @@
 
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,8 +41,8 @@ function serveGame() {
 
 function findChrome() {
   const candidates = [
-    process.env.CHROME_BIN,
     join(process.env.HOME || "", ".cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"),
+    process.env.CHROME_BIN,
     "/opt/meta-chromium/chrome",
   ];
   for (const candidate of candidates) {
@@ -118,8 +118,8 @@ async function capture(cdp, sessionId, quality) {
 async function main() {
   const { server, port } = await serveGame();
   const chrome = findChrome();
-  const debugPort = 19331;
-  const profileDir = "/tmp/apex-shoot-profile";
+  const debugPort = 19332;
+  const profileDir = "/tmp/apex-v3-shoot-profile";
   mkdirSync(profileDir, { recursive: true });
   const proc = spawn(chrome, [
     "--headless", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
@@ -132,7 +132,7 @@ async function main() {
   proc.stderr.on("data", (chunk) => { chromeLog += chunk.toString(); });
 
   try {
-    const version = await waitForJson("http://127.0.0.1:" + debugPort + "/json/version", 20000);
+    const version = await waitForJson("http://127.0.0.1:" + debugPort + "/json/version", 60000);
     const ws = new WebSocket(version.webSocketDebuggerUrl);
     await new Promise((resolveOpen, rejectOpen) => {
       ws.addEventListener("open", resolveOpen, { once: true });
@@ -174,11 +174,11 @@ async function main() {
     const key = async (code, type) => cdp.send("Input.dispatchKeyEvent", { type, code, key: code, windowsVirtualKeyCode: 13 }, sessionId);
     await key("Enter", "keyDown");
     await key("Enter", "keyUp");
-    await new Promise((r) => setTimeout(r, 3600)); // countdown
+    await new Promise((r) => setTimeout(r, 4200)); // five lights + hold
     await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", code: "ArrowUp", key: "ArrowUp", windowsVirtualKeyCode: 38 }, sessionId);
     await new Promise((r) => setTimeout(r, 2600));
     const smoke = await capture(cdp, sessionId, 70);
-    writeFileSync("/tmp/apex-smoke.jpg", smoke);
+    writeFileSync("/tmp/apex-v3-smoke.jpg", smoke);
     const status = await evaluate(cdp, sessionId, "document.getElementById('status').textContent");
     console.log("smoke: " + smoke.length + " bytes, status: " + JSON.stringify(status));
     if (smoke.length < 15000) throw new Error("smoke frame looks blank");
