@@ -2,9 +2,9 @@
 // asserts the design's promises, including the heat systems.
 // Run: node tools/bot-test.mjs [--laps]
 
-import { TRACKS, trackById, totalCorners, buildSegments, brakingLineStats, brakePointAhead, sandStats } from "../game/src/tracks.js";
+import { TRACKS, trackById, totalCorners, buildSegments, brakingLineStats, brakePointAhead, sandStats, landmarkStats, LANDMARK_KINDS } from "../game/src/tracks.js";
 import { brakePaintFor } from "../game/src/render.js";
-import { CARS, RIVALS, GRID_SIZE, TIERS, tierById } from "../game/src/cars.js";
+import { CARS, RIVALS, GRID_SIZE, TIERS, tierById, RIVAL_STYLES } from "../game/src/cars.js";
 import { WEATHERS } from "../game/src/weather.js";
 import { CUPS, FEATS, UPGRADE_COUNT, MEDAL_COUNT, freshProfile, evaluateFeats, medalForLap } from "../game/src/progression.js";
 import { createRace, stepRace, raceHash } from "../game/src/race.js";
@@ -148,7 +148,12 @@ check("Ghost delta bends with chain", gp.chainDeltaSeen === true, "chainDelta tr
 check("GP pack stays tight", spread < 12, "P1-P16 spread " + spread.toFixed(1) + "s");
 check("GP beats v5 time", gpResult.time <= 67.8, gpResult.time.toFixed(2) + "s vs v5 67.78s");
 check("GP margin beats v5", gpResult.marginSeconds >= 1.26, "margin " + gpResult.marginSeconds.toFixed(2) + "s vs v5 1.26s");
+check("GP beats v6r time", gpResult.time <= 67.28, gpResult.time.toFixed(2) + "s vs v6r 67.28s");
+check("GP margin beats v6r", gpResult.marginSeconds >= 1.49, "margin " + gpResult.marginSeconds.toFixed(2) + "s vs v6r 1.49s");
+check("GP best lap beats v6r", gpResult.bestLap <= 21.57, gpResult.bestLap.toFixed(2) + " vs v6r 21.57");
 check("Tow passes land", gpResult.stats.towPasses >= 3, gpResult.stats.towPasses + " tow passes (slipstream held, then pass)");
+check("Tow passes hold v6r", gpResult.stats.towPasses >= 12, gpResult.stats.towPasses + " tow passes vs v6r 12");
+check("Chain peak holds v6r", gpResult.stats.chainPeak >= 7, "peak x" + gpResult.stats.chainPeak + " vs v6r x7");
 check("Pack peak dense", gpResult.stats.packPeak >= 10, gpResult.stats.packPeak + " rivals within 2600 units at peak");
 check("Sand sectors painted", sandStats(buildSegments(trackById("desert-mirage"))).sand >= 30 && sandStats(buildSegments(trackById("azure-coast"))).sand === 0, sandStats(buildSegments(trackById("desert-mirage"))).sand + " sand segments on Desert Mirage, none on Azure");
 check("Headlights on dusk/night/fog only", ["dusk", "night", "fog"].every((id) => WEATHERS.find((w) => w.id === id).beam === 1) && ["day", "rain", "snow"].every((id) => !WEATHERS.find((w) => w.id === id).beam), "beam weathers: dusk/night/fog");
@@ -170,6 +175,55 @@ check("Headlights on dusk/night/fog only", ["dusk", "night", "fog"].every((id) =
  const sandSpeed = trapProbe("desert-mirage", "dusk");
  const tarmacSpeed = trapProbe("azure-coast", "day");
  check("Sand trap drags wide cars", sandSpeed < tarmacSpeed - 300, "wide at 3600 for 0.4s: sand " + Math.round(sandSpeed) + " vs tarmac " + Math.round(tarmacSpeed));
+ check("Beam brake hits hold v6r 31/31", nightTT.result.stats.beamBrakeHits === 31 && nightTT.result.stats.brakeLineHits === 31, nightTT.result.stats.beamBrakeHits + "/" + nightTT.result.stats.brakeLineHits + " at night");
+}
+
+// ---- Ember bank + rival styles + landmarks (v7) ------------------------------
+check("Ember bank fills in GP", gpResult.stats.emberPeak >= 50, "peak " + Math.round(gpResult.stats.emberPeak) + " embers banked");
+check("Ember burns fire in GP", gpResult.stats.emberBurns >= 3, gpResult.stats.emberBurns + " ember burns, " + gpResult.stats.emberEarned + " earned");
+{
+ const soloTT = timeTrial("azure-coast", "day");
+ const soloDrift = runRace({ trackId: "neon-district", weatherId: "night", mode: "drift", carId: "sable", seed: 42 });
+ check("Ember stays out of solo modes", soloTT.result.stats.emberPeak === 0 && soloDrift.race.result.stats.emberPeak === 0, "TT/drift ember peak 0 (solo runs bit-identical)");
+}
+{
+ const emberProbe = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: 42 });
+ emberProbe.phase = "racing";
+ emberProbe.player.speed = 6000;
+ emberProbe.player.ember = 60;
+ stepRace(emberProbe, { steer: 0, throttle: true, brake: false, drift: false, nitro: false, burn: false, ember: true });
+ check("Ember ignites on demand", emberProbe.player.emberT > 0 && emberProbe.stats.emberBurns === 1, "burnT " + emberProbe.player.emberT.toFixed(2) + "s at bank 60");
+ emberProbe.player.emberHeat = 99.5;
+ stepRace(emberProbe, { steer: 0, throttle: true, brake: false, drift: false, nitro: false, burn: false, ember: false });
+ check("Ember overheats at the limit", emberProbe.stats.emberOverheats === 1 && emberProbe.player.emberLock > 0 && emberProbe.player.emberT <= 0, "lockout " + emberProbe.player.emberLock.toFixed(1) + "s after overheat");
+ const coolProbe = createRace({ trackId: "azure-coast", weatherId: "day", mode: "gp", carId: "kestrel", seed: 42 });
+ coolProbe.phase = "racing";
+ coolProbe.player.emberHeat = 50;
+ for (let i = 0; i < 60; i++) stepRace(coolProbe, { steer: 0, throttle: false, brake: true, drift: false, nitro: false, burn: false, ember: false });
+ check("Ember heat cools on the brakes", coolProbe.player.emberHeat < 40, "heat " + coolProbe.player.emberHeat.toFixed(0) + " after 1s braking");
+}
+check("Rival styles assigned", RIVALS.filter((r) => r.style === "blocker").length === 3 && RIVALS.filter((r) => r.style === "latebrake").length === 3 && RIVALS.filter((r) => r.style === "hunter").length === 4 && RIVALS.filter((r) => r.style === "clean").length === 5, "3 BLK / 3 LATE / 4 TOW / 5 clean");
+check("Rival style tags exist", ["blocker", "latebrake", "hunter"].every((s) => RIVAL_STYLES[s].tag.length > 0), "BLK/LATE/TOW tags for labels");
+check("Blockers cover in GP", gpResult.stats.blockMoves >= 3, gpResult.stats.blockMoves + " block moves");
+check("Late-brakers brake deep in GP", gpResult.stats.lateBrakes >= 10, gpResult.stats.lateBrakes + " deep-brake entries");
+check("Tow hunters hunt in GP", gpResult.stats.hunterTows >= 3, gpResult.stats.hunterTows + " hunter slipstream catches");
+{
+ let totalLandmarks = 0;
+ const seenKinds = new Set();
+ const signature = { coast: "ferris", tide: "ferris", oldtown: "ferris", neon: "holo", alpine: "lift", aurora: "lift", desert: "spire", canyon: "spire", volcano: "spire", jungle: "canopy", harbor: "ship", sakura: "torii" };
+ let everyTrackRich = true;
+ const thin = [];
+ for (const track of TRACKS) {
+  const segs = buildSegments(track);
+  const ls = landmarkStats(segs);
+  totalLandmarks += ls.landmarks;
+  ls.kindList.forEach((k) => seenKinds.add(k));
+  const sigCount = segs.reduce((n, s) => n + s.objects.filter((o) => o.kind === signature[track.theme]).length, 0);
+  if (ls.landmarks < 4 || sigCount < 3) { everyTrackRich = false; thin.push(track.id + ":" + ls.landmarks + "/" + sigCount); }
+ }
+ check("Every circuit carries landmarks", everyTrackRich, totalLandmarks + " landmark objects across 12 circuits" + (thin.length ? " thin: " + thin.join(", ") : ""));
+ check("Landmark kinds are sculpted per theme", ["ferris", "spire", "lift", "torii", "ship", "holo", "canopy"].every((k) => seenKinds.has(k)), "kinds seen: " + [...seenKinds].sort().join(", "));
+ check("Landmark catalogue is deep", LANDMARK_KINDS.length >= 12 && totalLandmarks >= 70, LANDMARK_KINDS.length + " landmark kinds, " + totalLandmarks + " placed");
 }
 
 // Jump start is punished, not rewarded.
@@ -204,6 +258,7 @@ check("Drift chain builds", drift.race.result.stats.maxChain >= 3, "x" + drift.r
 // ---- Heat Run ---------------------------------------------------------------
 const heat = runRace({ trackId: "volcano-ridge", weatherId: "day", mode: "heat", carId: "longhaul", seed: 42 });
 check("Heat Run scores", heat.race.result.stats.heatScore >= 17000, heat.race.result.stats.heatScore + " pts (CHAIN v4 14,963, FLOW 17,865)");
+check("Heat holds v6r", heat.race.result.stats.heatScore >= 17916, heat.race.result.stats.heatScore + " pts vs v6r 17,916");
 check("Heat Run brake-line contributes", heat.race.result.stats.brakeLineHits >= 5 && heat.race.result.stats.chainBurns >= 3,
   "brake hits " + heat.race.result.stats.brakeLineHits + ", burns " + heat.race.result.stats.chainBurns + ", clean " + heat.race.result.stats.cleanCorners);
 check("Heat Run bot wins", heat.race.result.position === 1, "P" + heat.race.result.position);
@@ -276,5 +331,7 @@ if (failed > 0) {
 }
 console.log("GP: P" + gpResult.position + " " + gpResult.time.toFixed(1) + "s best " + gpResult.bestLap.toFixed(2) +
   " | Chain peak x" + gpResult.stats.chainPeak + " burns " + gpResult.stats.chainBurns + " golden " + gpResult.stats.goldenHits +
+  " | Ember peak " + Math.round(gpResult.stats.emberPeak) + " burns " + gpResult.stats.emberBurns +
+  " | Styles blk/late/tow " + gpResult.stats.blockMoves + "/" + gpResult.stats.lateBrakes + "/" + gpResult.stats.hunterTows +
   " | Drift: " + drift.race.result.stats.driftScore + " | Heat: " + heat.race.result.stats.heatScore +
   " | KO: P" + ko.race.result.position + " | Cup: P" + botCupPos + " | hash " + raceHash(det1.race));
